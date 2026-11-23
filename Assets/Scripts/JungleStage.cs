@@ -26,6 +26,12 @@ public class JungleStage : MonoBehaviour
     [Tooltip("공중 낙하 시작점(해변 위)")]
     public Vector3 spawnPoint = new Vector3(0f, 30f, 0f);
     public float defaultFallSpeed = -14f;
+    [Tooltip("땅에 닿는 순간의 최대 낙하 속도(m/s). 2026-11-09 실측(평지 수직 낙하): 4=흔들림 12°·미끄럼 4cm, 8=39° 기우뚱, 12=거의 뒤집힘, 16 이상=뒤집힘. 감속이 없으면 25m/s로 박혀 한 바퀴 굴렀다.")]
+    public float landingSpeed = 4f;
+    [Tooltip("착지 직전 감속 세기(m/s²). 클수록 땅 가까이에서 짧게 감속한다.")]
+    public float landingBrake = 30f;
+    [Tooltip("착지 감속 중 허용하는 최대 수평 속도(m/s) — 이어받은 옆 속도로 비스듬히 박히지 않게.")]
+    public float landingMaxHorizontal = 1.5f;
 
     [Header("리스폰")]
     public Transform respawnPoint;
@@ -49,8 +55,13 @@ public class JungleStage : MonoBehaviour
     public float crossingSettleTime = 0.35f;
     [Tooltip("몸통이 반대편 가장자리에 도달하고 발 하나를 디딘 뒤 인정할 시간")]
     public float crossingArrivalTime = 0.12f;
+    [Tooltip("넘어진 채(다리가 아직 협곡 위에 걸쳐 있어도) 상판이 건너편 땅에 얹혀 멈춘 상태가 이만큼 이어지면 도착으로 인정. 0이면 끔.")]
+    public float crossingRestTime = 0.6f;
+    [Tooltip("위 판정에서 '멈췄다'고 보는 최대 속도(m/s)")]
+    public float crossingRestSpeed = 1.2f;
 
     Transform table, tableTop;
+    Collider tableTopCollider;
     Rigidbody[] tableBodies;
     Collider[] tableColliders;
     SceneReset sceneReset;
@@ -58,6 +69,7 @@ public class JungleStage : MonoBehaviour
     readonly JungleBankTracker bank=new JungleBankTracker();
     BoxCollider[] feet;
     ArticulationBody artRoot;
+    bool arriving; float arriveUntil;
     float lastSafeSide => bank.SafeSide;
     public bool CanSaveAcrossLava => bank.HasCrossed && bank.IsSettled && island!=null
         && bank.SafeSide!=island.SignedSideOfRiver(spawnPoint.x,spawnPoint.z);
@@ -95,7 +107,7 @@ public class JungleStage : MonoBehaviour
             }
         }
         var ttgo = GameObject.Find("TableTop");
-        if (ttgo != null) tableTop = ttgo.transform;
+        if (ttgo != null) { tableTop = ttgo.transform; tableTopCollider = ttgo.GetComponent<Collider>(); }
 
         if (island == null) island = Object.FindAnyObjectByType<IslandTerrain>();
         if (lava == null) lava = Object.FindAnyObjectByType<LavaRiver>();
@@ -144,8 +156,13 @@ public class JungleStage : MonoBehaviour
             if (artBoard != null)
             {
                 artBoard.TeleportRoot(spawnPoint, R);
-                artBoard.linearVelocity = vel;
-                artBoard.angularVelocity = ang;
+                Vector3 flat = Vector3.ClampMagnitude(new Vector3(vel.x, 0f, vel.z), landingMaxHorizontal);
+                artBoard.linearVelocity = new Vector3(flat.x, vel.y, flat.z);
+                // Rotation is not carried for the articulation table (it spawns upright), so carrying the
+                // hallway spin would only tip it over before touchdown.
+                artBoard.angularVelocity = Vector3.zero;
+                arriving = true;
+                arriveUntil = Time.time + 8f;
             }
             else
             // ⚠️ 빈 부모 + 동적 자식 → 부모만 옮기면 안 됨. 상판을 spawnPoint·회전 R 로 두고
@@ -174,6 +191,7 @@ public class JungleStage : MonoBehaviour
     void FixedUpdate()
     {
         if (table == null || island == null || !CheckpointRuntime.Authority) return;
+        if (arriving) BrakeArrival();
         if (Time.time < ignoreUntil) {bank.CancelPending();return;}
 
         // 용암에 '닿으면' 사망: 테이블 콜라이더 바닥이 용암 표면에 닿거나 잠기면.
@@ -182,6 +200,12 @@ public class JungleStage : MonoBehaviour
                 if (col != null && col.enabled && col.gameObject.activeInHierarchy && !col.isTrigger && TouchesLava(col)) { Respawn(); return; }
         float side;
         bool landed=JungleBankContact.TryReachedSide(island,table,feet,out side);
+        float settle = crossingArrivalTime;
+        // 높은 쪽에서 떨어져 건너면 옆으로 눕거나 뒤집힌 채 멈추는 일이 많다(발은 협곡 위) → 상판이 그 땅에 얹혀 멈췄으면 도착.
+        if (!landed && crossingRestTime > 0f && artRoot != null
+            && artRoot.linearVelocity.sqrMagnitude < crossingRestSpeed * crossingRestSpeed
+            && JungleBankContact.TryRestingSide(island, table, tableTopCollider, out float restSide))
+        { landed = true; side = restSide; settle = crossingRestTime; }
         if(artRoot!=null&&artRoot.immovable)landed=false;
         Vector3 safe = bank.SafePosition;
         if (landed && side != lastSafeSide)
@@ -191,7 +215,7 @@ public class JungleStage : MonoBehaviour
             else landed = false;
         }
         else if (landed && IsSafeUprightRecovery(table.position, 1.5f)) safe = table.position;
-        bank.Observe(landed,side,safe,Time.fixedDeltaTime,crossingArrivalTime);
+        bank.Observe(landed,side,safe,Time.fixedDeltaTime,settle);
     }
 
     /// <summary>LavaRiver가 없는 이전 씬에서만 사용하는 중심선 높이 폴백.</summary>
@@ -304,6 +328,26 @@ public class JungleStage : MonoBehaviour
             if (!rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
         }
         table.root.SetPositionAndRotation(target, Quaternion.identity);
+    }
+
+    /// <summary>★2026-11-09 첫 착지 감속: 하늘(spawnPoint)에서 떨어진 테이블이 25m/s로 땅에 박혀
+    /// 한 바퀴 구르던 문제. 땅까지 남은 높이로 허용 낙하 속도(√(v²+2·a·h))를 계산해 그보다 빠르면
+    /// 깎아서, 땅에 닿을 땐 landingSpeed 이하로 내려앉게 한다. 착지·컷씬 동결·시간 초과 시 종료.</summary>
+    void BrakeArrival()
+    {
+        if (artRoot == null || artRoot.immovable || Time.time > arriveUntil) { arriving = false; return; }
+        Vector3 p = artRoot.transform.position;   // 상판 원점 = 다리 끝 높이(서 있으면 지면)
+        float h = Mathf.Max(0f, p.y - island.HeightAt(p.x, p.z));
+        Vector3 v = artRoot.linearVelocity;
+        if (!float.IsFinite(h) || !float.IsFinite(v.x) || !float.IsFinite(v.y) || !float.IsFinite(v.z)) { arriving = false; return; }
+        float allowed = Mathf.Sqrt(landingSpeed * landingSpeed + 2f * landingBrake * h);
+        if (-v.y > allowed)
+        {
+            Vector3 flat = Vector3.ClampMagnitude(new Vector3(v.x, 0f, v.z), landingMaxHorizontal);
+            artRoot.linearVelocity = new Vector3(flat.x, -allowed, flat.z);
+            artRoot.angularVelocity = Vector3.zero;
+        }
+        else if (h < 0.5f) arriving = false;   // 땅에 내려앉음
     }
 
     void SetVelocity(Vector3 v, Vector3 ang)

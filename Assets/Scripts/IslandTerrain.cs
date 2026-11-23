@@ -105,6 +105,16 @@ public class IslandTerrain : MonoBehaviour
     public float cageFlatRadius = 16f;
     public float cageFlatHeight = 10f;
 
+    [Header("스폰 착지 패드 — 하늘에서 떨어지는 착지점을 평평하게 — world 좌표")]
+    [Tooltip("착지점이 스폰 언덕 북쪽 비탈(19°)에 걸려 테이블이 떨어지자마자 내리막으로 한 바퀴 구르던 문제(2026-11-09) 대응.")]
+    public bool spawnPad = false;
+    public Vector2 spawnPadCenterWorld = Vector2.zero;
+    [Tooltip("완전히 평평한 반경(m)")]
+    public float spawnPadRadiusWorld = 3f;
+    [Tooltip("평평한 면에서 주변 지형으로 이어지는 폭(m)")]
+    public float spawnPadBlendWorld = 3.5f;
+    public float spawnPadHeightWorld = 5.2f;
+
     [Header("용암 협곡 (canyon)")]
     [Tooltip("강이 흐르는 협곡 — 국소 지형보다 이만큼 아래로 바닥을 판다(깊은 골짜기).")]
     public float canyonDepth = 10f;
@@ -114,6 +124,32 @@ public class IslandTerrain : MonoBehaviour
     public float canyonRimHalf = 6f;
     [Tooltip("협곡 경로가 좌우로 자연스럽게 굽이치는 양(폭은 유지=메안더).")]
     public float canyonRimNoise = 1.2f;
+
+    [Header("협곡 건너기 지형 — 출발 쪽 대지를 높이고 건너편 가장자리를 살짝 들어 올림 — design 좌표")]
+    [Tooltip("켜면 highSide 쪽 대지를 통째로 올리고, 반대쪽 협곡 가장자리를 들어 올려 '높은 데서 떨어져 건너편 경사에 부딪혀 안착'하는 단면을 만든다. 협곡 폭·바닥·용암은 그대로(바닥은 변형 전 지형 기준). 기본 false — Jungle만 켬.")]
+    public bool crossingShape = false;
+    [Tooltip("높일 쪽(SignedSideOfRiver 부호). 정글의 스폰/기린 쪽 = +1")]
+    public float highSide = 1f;
+    [Tooltip("출발 쪽 대지를 올리는 높이")]
+    public float highBankRaise = 6f;
+    [Tooltip("강에서 이 거리까지는 전부 올리고")]
+    public float highBankFullDist = 70f;
+    [Tooltip("이 거리에서 원래 높이로 돌아간다(사이는 완만한 경사)")]
+    public float highBankFadeDist = 140f;
+    [Tooltip("건너편 가장자리가 들린 높이")]
+    public float landingLipHeight = 1.8f;
+    [Tooltip("들린 가장자리가 평지로 내려오는 폭 — 협곡에서 멀어질수록 낮아지는 경사면")]
+    public float landingLipWidth = 9f;
+    [Tooltip("가장자리 경사 곡선(1=직선, 클수록 끝만 말려 올라감)")]
+    public float landingLipCurve = 1.7f;
+    [Tooltip("원지형이 물 위 이 높이보다 낮으면 변형 0(해안선 보존, 협곡이 얕아지는 어귀에서 좌우 높이가 어긋나지 않게)")]
+    public float crossingLandLow = 3.5f;
+    [Tooltip("원지형이 물 위 이 높이 이상이면 변형 전부 적용")]
+    public float crossingLandHigh = 9f;
+    [Tooltip("화산 콘 위로 올라가며 변형이 사라지는 구간(cone 0 → 이 값)")]
+    public float crossingConeFade = 0.4f;
+    [Tooltip("강 경로 양 끝(분화구·바다 끝)에서 변형이 사라지는 길이 — 끝 너머에서 좌우 부호가 갈리는 선에 단차가 생기지 않게")]
+    public float crossingEndFade = 30f;
 
     /// <summary>협곡 림 절반 폭(노이즈 포함 대략 최대). 리스폰이 협곡 밖인지 판정에 사용. (월드 스케일 반영)</summary>
     public float CanyonRimHalf => (Mathf.Max(0.4f, canyonFloorHalf + Mathf.Abs(canyonRimNoise))
@@ -152,8 +188,13 @@ public class IslandTerrain : MonoBehaviour
             h = h * 31 + (tailFlatten ? 1 : 0) + tailFlatCenter.GetHashCode() + tailFlatRadius.GetHashCode() + tailFlatHeight.GetHashCode();
             h = h * 31 + (bankFlatten ? 1 : 0) + bankFlatA.GetHashCode() + bankFlatB.GetHashCode() + bankFlatRadius.GetHashCode() + bankFlatHeight.GetHashCode();
             h = h * 31 + (cageFlatten ? 1 : 0) + cageFlatCenter.GetHashCode() + cageFlatRadius.GetHashCode() + cageFlatHeight.GetHashCode();
+            h = h * 31 + (spawnPad ? 1 : 0) + spawnPadCenterWorld.GetHashCode() + spawnPadRadiusWorld.GetHashCode() + spawnPadBlendWorld.GetHashCode() + spawnPadHeightWorld.GetHashCode();
             h = h * 31 + (facetShading ? 1 : 0) + facetColorJitter.GetHashCode();
             h = h * 31 + (naturalFacets ? 1 : 0);
+            h = h * 31 + (crossingShape ? 1 : 0) + highSide.GetHashCode() + highBankRaise.GetHashCode();
+            h = h * 31 + highBankFullDist.GetHashCode() + highBankFadeDist.GetHashCode();
+            h = h * 31 + landingLipHeight.GetHashCode() + landingLipWidth.GetHashCode() + landingLipCurve.GetHashCode();
+            h = h * 31 + crossingLandLow.GetHashCode() + crossingLandHigh.GetHashCode() + crossingConeFade.GetHashCode() + crossingEndFade.GetHashCode();
             if (riverPath != null) foreach (var p in riverPath) h = h * 31 + p.GetHashCode();
             return h;
         }
@@ -479,22 +520,55 @@ public class IslandTerrain : MonoBehaviour
             h = Mathf.Lerp(h, cageFlatHeight, ck * landGuard3);
         }
 
+        if (spawnPad && worldScale > 1e-4f)
+        {
+            float pwx = x * worldScale - spawnPadCenterWorld.x;
+            float pwz = z * worldScale - spawnPadCenterWorld.y;
+            float pd = Mathf.Sqrt(pwx * pwx + pwz * pwz);
+            float pk = 1f - SStep(spawnPadRadiusWorld, spawnPadRadiusWorld + Mathf.Max(0.01f, spawnPadBlendWorld), pd);
+            float landGuard4 = SStep(waterLevel + 1f, waterLevel + 5f, h);
+            h = Mathf.Lerp(h, spawnPadHeightWorld / worldScale, pk * landGuard4);
+        }
+
         // 용암 강 협곡(canyon): 강 중심으로 갈수록 국소 지형보다 canyonDepth 만큼 내려간 바닥 → 깊고 좁은 골짜기.
         // 바닥(floorHalf 안)은 평평(용암 자리), floorHalf~rimHalf 가 '벽'(폭=rimHalf-floorHalf, 작을수록 가파름).
         // 노이즈는 floor/rim 을 같은 양만큼 밀어 '폭은 유지하며 굽이치게'(메안더) → 림을 줄이면 실제로 좁아짐.
-        float rd = DistDesign(x, z);
+        float rd, riverSign = 0f, arcFromStart = 0f, arcToEnd = 0f;
+        if (crossingShape) RiverInfoDesign(x, z, out rd, out riverSign, out arcFromStart, out arcToEnd);
+        else rd = DistDesign(x, z);
         float edge = Fbm(x * 0.04f, z * 0.04f) * canyonRimNoise;
         float wall = Mathf.Max(0.6f, canyonRimHalf - canyonFloorHalf);  // 벽 수평폭
         float floorHalf = Mathf.Max(0.4f, canyonFloorHalf + edge);
         float rimHalf = floorHalf + wall;
+        // 협곡을 파는 양과 바닥 높이는 아래 '건너기 지형' 변형 전의 지형(hBase)으로 정한다 → 폭·바닥·용암 불변.
+        float hBase = h;
+        if (crossingShape)
+        {
+            // 해안(낮은 땅)·화산 콘·강 경로 양 끝에서는 0으로 → 좌우 높이가 갈리는 선은 항상 파인 협곡 안에만 놓인다.
+            float amount = SStep(waterLevel + crossingLandLow, waterLevel + crossingLandHigh, hBase)
+                         * (1f - SStep(0f, Mathf.Max(1e-3f, crossingConeFade), cone))
+                         * SStep(0f, Mathf.Max(1e-3f, crossingEndFade), Mathf.Min(arcFromStart, arcToEnd));
+            if (amount > 0f)
+            {
+                if (riverSign * highSide > 0f)
+                    // 출발 쪽: 대지를 통째로 올림(강에서 멀어지면 완만하게 원래 높이로)
+                    h += highBankRaise * amount * (1f - SStep(highBankFullDist, Mathf.Max(highBankFullDist + 0.01f, highBankFadeDist), rd));
+                else
+                {
+                    // 건너편: 가장자리가 가장 높고 협곡에서 멀어질수록 내려가는 경사면 → 떨어진 테이블을 평지 쪽으로 흘려보냄
+                    float lt = Mathf.Clamp01((rd - rimHalf) / Mathf.Max(0.01f, landingLipWidth));
+                    h += landingLipHeight * amount * Mathf.Pow(1f - lt, Mathf.Max(1f, landingLipCurve));
+                }
+            }
+        }
         // ⚠️ 바다(원지형이 물높이 근처/아래)에선 협곡을 파지 않는다 → 바다로 인공 육교가 생기지 않게(용암도 바다로 안 뻗음).
-        float landAmt = SStep(waterLevel + 0.5f, waterLevel + 4f, h);
+        float landAmt = SStep(waterLevel + 0.5f, waterLevel + 4f, hBase);
         float carve = (1f - SStep(floorHalf, rimHalf, rd)) * landAmt; // 1=바닥 → 0=림 밖/바다
         // 화산 콘 위에선 협곡을 얕게(volcanoChannelDepth) → 정상 분화구에서 흘러나온 용암이
         // 깊은 슬롯이 아니라 경사면을 타고 흐르는 채널이 되어 자연스럽게 협곡으로 합류.
         // cone 은 vd≥volcanoRadius 에서 0 → 콘 밖에선 canyonDepth 그대로(강/협곡 형태 불변).
         float localCanyonDepth = Mathf.Lerp(canyonDepth, volcanoChannelDepth, cone);
-        float floorTarget = Mathf.Max(h - localCanyonDepth, waterLevel + 1.0f); // 물 위 유지
+        float floorTarget = Mathf.Max(hBase - localCanyonDepth, waterLevel + 1.0f); // 물 위 유지
         h = Mathf.Lerp(h, floorTarget, carve);
 
         // ★창고 구멍 수직 샤프트: 뚜껑(HoleLid) 아래 지형을 좁고 깊게 뚫음 — 테이블이 실제로 떨어져
@@ -554,6 +628,30 @@ public class IslandTerrain : MonoBehaviour
         for (int i = 0; i < riverPath.Length - 1; i++)
             best = Mathf.Min(best, DistSegment(p, riverPath[i], riverPath[i + 1]));
         return best;
+    }
+
+    // 강까지의 거리 + 좌우 부호 + 가장 가까운 점이 경로의 시작/끝에서 얼마나 떨어졌는지(경로를 따라 잰 길이).
+    void RiverInfoDesign(float x, float z, out float dist, out float sign, out float fromStart, out float toEnd)
+    {
+        dist = 1e9f; sign = 0f; fromStart = 0f; toEnd = 0f;
+        if (riverPath == null || riverPath.Length < 2) return;
+        Vector2 p = new Vector2(x, z);
+        float walked = 0f, nearest = 0f;
+        for (int i = 0; i < riverPath.Length - 1; i++)
+        {
+            Vector2 a = riverPath[i], b = riverPath[i + 1];
+            Vector2 ab = b - a; float len2 = ab.sqrMagnitude; float len = Mathf.Sqrt(len2);
+            float t = len2 < 1e-6f ? 0f : Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2);
+            float d = Vector2.Distance(p, a + ab * t);
+            if (d < dist)
+            {
+                dist = d;
+                sign = Mathf.Sign(ab.x * (p.y - a.y) - ab.y * (p.x - a.x));
+                nearest = walked + len * t;
+            }
+            walked += len;
+        }
+        fromStart = nearest; toEnd = walked - nearest;
     }
 
     static float DistSegment(Vector2 p, Vector2 a, Vector2 b)

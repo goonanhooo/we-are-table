@@ -28,6 +28,25 @@ public static class JungleBankContact
         return false;
     }
 
+    // The table top itself lies on a bank, in any pose. A fall across the canyon usually ends on its
+    // side or back with the legs still hanging over the gap, so no foot is planted on that bank.
+    public static bool TryRestingSide(IslandTerrain island, Transform body, Collider top, out float side)
+    {
+        side = 0f;
+        if (island == null || body == null || top == null || !top.enabled || !top.gameObject.activeInHierarchy) return false;
+        Bounds b = top.bounds;
+        Vector3 c = b.center;
+        side = island.SignedSideOfRiver(c.x, c.z);
+        if (side == 0f || island.DistanceToRiver(c.x, c.z) < island.CanyonRimHalf + .3f) return false;
+        var physics = body.gameObject.scene.GetPhysicsScene();
+        float from = b.max.y + .1f;
+        int count = physics.Raycast(new Vector3(c.x, from, c.z), Vector3.down, hits, from - b.min.y + .35f, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+            if (!hits[i].collider.transform.IsChildOf(body.root) && hits[i].normal.y >= .6f
+                && hits[i].point.y > island.waterLevel + 1f) return true;
+        return false;
+    }
+
     public static bool TryLandedSide(IslandTerrain island,Transform body,Collider[] parts,
         BoxCollider[] feet,float clearance,float footGap,out float side)
     {
