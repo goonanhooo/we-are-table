@@ -1,0 +1,77 @@
+lang	id	bubble	bubble_px	font_max	font_actual	font	ink_px	ink_w_ratio	ink_h_ratio	ink_area_ratio	layout	text
+ko	M1	wide	780x291	54	54	Gaegu-Regular/Normal	427x46	55%	16%	9%	layout 437x60 in 577x171	책상에게 가고 싶다..
+ko	M2	wide	780x291	54	54	Gaegu-Regular/Normal	563x52	72%	18%	13%	layout 573x60 in 577x171	내가 어떻게 움직였더라...?
+ko	M3	wide	780x291	54	54	Gaegu-Regular/Normal	355x52	46%	18%	8%	layout 362x60 in 577x171	의자에게 가볼까?
+ko	D1	wide	720x268	24	24	Gaegu-Regular/Normal	311x91	43%	34%	15%	layout 317x98 in 533x158	이제 네 다리의 색이 모두 켜졌어! / ESC → 옵션에서 / 다리 색 표시를 끌 수 있어.
+ko	N1	wide	540x201	30	30	Gaegu-Regular/Normal	235x26	44%	13%	6%	layout 243x36 in 400x119	날 도와줘서 고마워..
+ko	N2	wide	540x201	30	30	Gaegu-Regular/Normal	173x28	32%	14%	4%	layout 179x36 in 400x119	내 힘을 줄게...
+ko	N3	wide	540x201	30	30	Gaegu-Regular/Normal	98x28	18%	14%	3%	layout 105x36 in 400x119	잘했어...
+ko	N4	wide	540x201	30	30	Gaegu-Regular/Normal	155x29	29%	14%	4%	layout 162x36 in 400x119	내 힘을 줄게!
+ko	N5	wide	540x201	30	30	Gaegu-Regular/Normal	141x29	26%	14%	4%	layout 149x36 in 400x119	얼른 쫓아가!
+ko	F1	body	400x226	36	24	Gaegu-Regular/Normal	255x104	64%	46%	29%	layout 276x120 in 272x122	뒤집혔어요! / 1을 누르면 바로서기 / 남은 횟수는 왼쪽 위 동그라미
+ko	F2	body	400x226	36	29	Gaegu-Regular/Normal	256x96	64%	42%	27%	layout 264x108 in 272x122	뒤집혔어요! / 1을 누르면 바로서기 / (이 난이도에선 무제한)
+ko	F3	body	400x226	36	34	Gaegu-Regular/Normal	253x75	63%	33%	21%	layout 265x83 in 272x122	뒤집혔어요! / 1을 누르면 바로서기
+ko	F4	body	400x226	36	30	Gaegu-Regular/Normal	262x63	66%	28%	18%	layout 268x74 in 272x122	바로서기를 다 썼어요… / F1로 다시 시작
+ko	C1	wide	640x238	34	34	Gaegu-Regular/Normal	62x18	10%	8%	1%	layout 71x40 in 474x141	어이!
+ko	C2	wide	640x238	34	34	Gaegu-Regular/Normal	414x28	65%	12%	8%	layout 420x40 in 474x141	뒷다리로 개구리처럼 뛰는 거다!
+ko	C3	wide	640x238	34	34	Gaegu-Regular/Normal	313x33	49%	14%	7%	layout 320x40 in 474x141	W와 T로 뒷다리를 접고,
+ko	C4	wide	640x238	34	34	Gaegu-Regular/Normal	257x32	40%	13%	5%	layout 264x40 in 474x141	S와 G로 힘껏 밀어!
+ko	C5	wide	640x238	34	34	Gaegu-Regular/Normal	413x32	65%	13%	9%	layout 422x40 in 474x141	좋아! 그렇게 앞으로 가는 거다!
+ko	C6	wide	640x238	34	34	Gaegu-Regular/Normal	284x33	44%	14%	6%	layout 293x40 in 474x141	좋아, 계속 연습해 봐!
+en	M1	wide	780x291	54	54	Gaegu-Regular/Normal	461x99	59%	34%	20%	layout 635x128 in 577x171	I want to reach that table..
+en	M2	wide	780x291	54	54	Gaegu-Regular/Normal	349x110	45%	38%	17%	layout 584x128 in 577x171	How did I move again...?
+en	M3	wide	780x291	54	54	Gaegu-Regular/Normal	417x100	53%	34%	18%	layout 585x128 in 577x171	Shall we go to the chair?
+en	D1	wide	720x268	24	24	Gaegu-Regular/Normal	260x87	36%	32%	12%	layout 266x98 in 533x158	All four leg colors are on! / Turn them off in / ESC → Options.
+en	N1	wide	540x201	30	30	Gaegu-Regular/Normal	337x25	62%	12%	8%	layout 342x36 in 400x119	Thank you for helping me..
+en	N2	wide	540x201	30	30	Gaegu-Regular/Normal	323x24	60%	12%	7%	layout 329x36 in 400x119	You can have my power...
+en	N3	wide	540x201	30	30	Gaegu-Regular/Normal	147x18	27%	9%	2%	layout 152x36 in 400x119	Well done...
+en	N4	wide	540x201	30	30	Gaegu-Regular/Normal	294x27	54%	13%	7%	layout 301x36 in 400x119	I'll give you my power!
+en	N5	wide	540x201	30	30	Gaegu-Regular/Normal	228x25	42%	12%	5%	layout 235x36 in 400x119	hurry, go after it!
+en	F1	body	400x226	36	24	Gaegu-Regular/Normal	267x79	67%	35%	23%	layout 269x90 in 272x122	flipped over! / press 1 to stand up / top-left circle = tries left
+en	F2	body	400x226	36	33	Gaegu-Regular/Normal	261x106	65%	47%	31%	layout 267x122 in 272x122	flipped over! / press 1 to stand up / (unlimited here)
+en	F3	body	400x226	36	33	Gaegu-Regular/Normal	261x68	65%	30%	20%	layout 267x80 in 272x122	flipped over! / press 1 to stand up
+en	F4	body	400x226	36	33	Gaegu-Regular/Normal	260x63	65%	28%	18%	layout 265x81 in 272x122	no pose fixes left… / restart with F1
+en	C1	wide	640x238	34	34	Gaegu-Regular/Normal	60x26	9%	11%	1%	layout 69x40 in 474x141	Hey!
+en	C2	wide	640x238	34	34	Gaegu-Regular/Normal	447x71	70%	30%	21%	layout 537x83 in 474x141	Leap like a frog with your back legs!
+en	C3	wide	640x238	34	34	Gaegu-Regular/Normal	431x64	67%	27%	18%	layout 480x83 in 474x141	Fold the back legs with W and T,
+en	C4	wide	640x238	34	34	Gaegu-Regular/Normal	426x27	67%	11%	8%	layout 432x40 in 474x141	then push hard with S and G!
+en	C5	wide	640x238	34	34	Gaegu-Regular/Normal	389x65	61%	27%	17%	layout 530x83 in 474x141	Good! That's how you move forward!
+en	C6	wide	640x238	34	34	Gaegu-Regular/Normal	344x26	54%	11%	6%	layout 352x40 in 474x141	Alright, keep practicing!
+ja	M1	wide	780x291	54	54	NotoSansCJKjp-Regular/Normal	525x125	67%	43%	29%	layout 678x162 in 577x171	あの机のところへ行きたい..
+ja	M2	wide	780x291	54	54	NotoSansCJKjp-Regular/Normal	519x125	67%	43%	29%	layout 662x162 in 577x171	どうやって動くんだっけ...?
+ja	M3	wide	780x291	54	54	NotoSansCJKjp-Regular/Normal	527x125	68%	43%	29%	layout 620x162 in 577x171	椅子のところへ行こうか?
+ja	D1	wide	720x268	24	24	NotoSansCJKjp-Regular/Normal	265x91	37%	34%	12%	layout 277x110 in 533x158	4本の脚が全部光ったよ！ / ESC → 設定で / 脚の色表示を消せるよ。
+ja	N1	wide	540x201	30	30	NotoSansCJKjp-Regular/Normal	352x26	65%	13%	8%	layout 357x49 in 400x119	助けてくれてありがとう…
+ja	N2	wide	540x201	30	30	NotoSansCJKjp-Regular/Normal	293x26	54%	13%	7%	layout 300x49 in 400x119	ぼくの力をあげるよ…
+ja	N3	wide	540x201	30	30	NotoSansCJKjp-Regular/Normal	202x25	37%	12%	5%	layout 209x49 in 400x119	よくできたね…
+ja	N4	wide	540x201	30	30	NotoSansCJKjp-Regular/Normal	283x26	52%	13%	7%	layout 300x49 in 400x119	ぼくの力をあげるよ！
+ja	N5	wide	540x201	30	30	NotoSansCJKjp-Regular/Normal	311x27	58%	13%	8%	layout 330x49 in 400x119	さあ、早く追いかけて！
+ja	F1	body	400x226	36	20	NotoSansCJKjp-Regular/Normal	258x75	65%	33%	21%	layout 260x93 in 272x122	ひっくり返っちゃった！ / 1で起き上がろう / 残り回数は左上の丸を見てね
+ja	F2	body	400x226	36	22	NotoSansCJKjp-Regular/Normal	234x83	59%	37%	21%	layout 264x102 in 272x122	ひっくり返っちゃった！ / 1で起き上がろう / （この難易度では無制限）
+ja	F3	body	400x226	36	26	NotoSansCJKjp-Regular/Normal	227x98	57%	43%	25%	layout 286x119 in 272x122	ひっくり返っちゃった！ / 1で起き上がろう
+ja	F4	body	400x226	36	26	NotoSansCJKjp-Regular/Normal	255x99	64%	44%	28%	layout 312x119 in 272x122	起き上がりを使い切った… / F1でやり直そう
+ja	C1	wide	640x238	34	34	NotoSansCJKjp-Regular/Normal	83x28	13%	12%	2%	layout 102x55 in 474x141	おい！
+ja	C2	wide	640x238	34	34	NotoSansCJKjp-Regular/Normal	439x79	69%	33%	23%	layout 544x104 in 474x141	後ろ脚でカエルのように跳ぶんだ！
+ja	C3	wide	640x238	34	34	NotoSansCJKjp-Regular/Normal	366x31	57%	13%	7%	layout 390x55 in 474x141	WとTで後ろ脚をたたみ、
+ja	C4	wide	640x238	34	34	NotoSansCJKjp-Regular/Normal	333x30	52%	13%	7%	layout 350x55 in 474x141	SとGで思いきり押せ！
+ja	C5	wide	640x238	34	34	NotoSansCJKjp-Regular/Normal	434x79	68%	33%	22%	layout 508x104 in 474x141	よし！そうやって前に進むんだ！
+ja	C6	wide	640x238	34	34	NotoSansCJKjp-Regular/Normal	321x31	50%	13%	7%	layout 340x55 in 474x141	よし、練習を続けろ！
+zh-Hans	M1	wide	780x291	54	54	NotoSansCJKsc-Regular/Normal	509x49	65%	17%	11%	layout 516x84 in 577x171	好想去那张桌子那里..
+zh-Hans	M2	wide	780x291	54	54	NotoSansCJKsc-Regular/Normal	499x49	64%	17%	11%	layout 531x84 in 577x171	我是怎么动的来着...？
+zh-Hans	M3	wide	780x291	54	54	NotoSansCJKsc-Regular/Normal	345x49	44%	17%	7%	layout 378x84 in 577x171	去椅子那边吧？
+zh-Hans	D1	wide	720x268	24	24	NotoSansCJKsc-Regular/Normal	226x91	31%	34%	11%	layout 240x110 in 533x158	四条桌腿都亮起来了！ / 可以在ESC → 设置中 / 关闭桌腿颜色。
+zh-Hans	N1	wide	540x201	30	30	NotoSansCJKsc-Regular/Normal	205x27	38%	13%	5%	layout 210x49 in 400x119	谢谢你帮了我…
+zh-Hans	N2	wide	540x201	30	30	NotoSansCJKsc-Regular/Normal	235x28	44%	14%	6%	layout 240x49 in 400x119	把我的力量给你…
+zh-Hans	N3	wide	540x201	30	30	NotoSansCJKsc-Regular/Normal	115x26	21%	13%	3%	layout 120x49 in 400x119	做得好…
+zh-Hans	N4	wide	540x201	30	30	NotoSansCJKsc-Regular/Normal	218x28	40%	14%	6%	layout 240x49 in 400x119	把我的力量给你！
+zh-Hans	N5	wide	540x201	30	30	NotoSansCJKsc-Regular/Normal	128x28	24%	14%	3%	layout 150x49 in 400x119	快去追吧！
+zh-Hans	F1	body	400x226	36	24	NotoSansCJKsc-Regular/Normal	262x91	66%	40%	26%	layout 264x110 in 272x122	翻倒了！ / 按1扶正 / 左上角圆圈显示剩余次数
+zh-Hans	F2	body	400x226	36	26	NotoSansCJKsc-Regular/Normal	198x99	50%	44%	22%	layout 234x119 in 272x122	翻倒了！ / 按1扶正 / （此难度不限次数）
+zh-Hans	F3	body	400x226	36	36	NotoSansCJKsc-Regular/Normal	132x84	33%	37%	12%	layout 144x110 in 272x122	翻倒了！ / 按1扶正
+zh-Hans	F4	body	400x226	36	34	NotoSansCJKsc-Regular/Normal	266x80	67%	35%	24%	layout 272x104 in 272x122	扶正次数用完了… / 按F1重新开始
+zh-Hans	C1	wide	640x238	34	34	NotoSansCJKsc-Regular/Normal	41x29	6%	12%	1%	layout 68x55 in 474x141	喂！
+zh-Hans	C2	wide	640x238	34	34	NotoSansCJKsc-Regular/Normal	314x31	49%	13%	6%	layout 340x55 in 474x141	用后腿像青蛙一样跳！
+zh-Hans	C3	wide	640x238	34	34	NotoSansCJKsc-Regular/Normal	294x31	46%	13%	6%	layout 319x55 in 474x141	用 W 和 T 收起后腿，
+zh-Hans	C4	wide	640x238	34	34	NotoSansCJKsc-Regular/Normal	287x31	45%	13%	6%	layout 312x55 in 474x141	再用 S 和 G 用力推！
+zh-Hans	C5	wide	640x238	34	34	NotoSansCJKsc-Regular/Normal	315x31	49%	13%	6%	layout 340x55 in 474x141	很好！就这样往前走！
+zh-Hans	C6	wide	640x238	34	34	NotoSansCJKsc-Regular/Normal	213x31	33%	13%	4%	layout 238x55 in 474x141	好，继续练习！
