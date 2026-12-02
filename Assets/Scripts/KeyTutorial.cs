@@ -28,14 +28,14 @@ public partial class KeyTutorial : MonoBehaviour
     [HideInInspector] public float infoSeconds = 12f; // Legacy serialized field; power practice never expires.
     [Tooltip("(프리팹에 TitleTab이 없을 때의 폴백 IMGUI 칩) 제목 글씨 크기(화면 높이 비율) / 안내 줄 크기")] public float titleSizeVp = 0.026f, noteSizeVp = 0.019f;
     [Tooltip("아래 안내 판(다리 색 안내) 유지 시간")] public float noteSeconds = 9f;
-    [Tooltip("★2026-10-30 걷기 안내(다리 하나) 유지 시간 — 네 방향을 다 눌러 보지 않아도 이만큼 지나면 다음으로")] public float moveLessonSeconds = 5f;
+    [Tooltip("★2026-10-30 걷기 안내(다리 하나) 유지 시간 — 네 방향을 다 눌러 보지 않아도 이만큼 지나면 다음으로")] public float moveLessonSeconds = 4f;
+    [Tooltip("★2026-11-25 능력 키 안내(한 단계) 유지 시간 — 안 써 봐도 이만큼 지나면 다음으로")] public float powerLessonSeconds = 4f;
     [Tooltip("★v9b 제목/안내 판 글씨의 화면상 최소 크기(px) — 창이 작아 표지판이 작아지면 판만 키워 읽히게")] public float titleMinPx = 20f, noteMinPx = 14f;
     [Tooltip("★v9b 판의 최대 폭(표지판 폭의 배수) — 넘으면 글씨를 줄임 / 글자 양옆 여백(표지판 px)")] public float tabMaxWidthMul = 1.0f, noteMaxWidthMul = 1.3f, tabPadX = 56f;
-    [Header("뒤집힘 말풍선(IMGUI, codexcow 방식)")]
-    [Tooltip("말풍선 크기(1920×1080 가상 px)")] public Vector2 thoughtSize = new Vector2(400f, 226f);
-    [Tooltip("앵커(테이블 루트+위)에서 말풍선까지 오프셋(가상 px)")] public Vector2 thoughtOffsetPx = new Vector2(110f, 100f);
-    [Tooltip("앵커 높이(테이블 루트 기준 m)")] public float thoughtAnchorUp = 0.35f;
-    [Tooltip("꼬리 끝을 테이블과 안 겹치게 말풍선 쪽 위로 밀어내는 오프셋(가상 px: x=말풍선 쪽, y=위)")] public Vector2 thoughtTailOffsetPx = new Vector2(70f, 70f);
+    [Header("키 말풍선(★2026-11-25 — 글 없이 키만, 꼬리가 다리를 가리키는 동그란 말풍선)")]
+    [Tooltip("동그란 말풍선 그림(Guide/Space/BubbleRound.png — 우주 씬과 같은 것)")] public Texture2D keyBubble;
+    [Tooltip("키캡 한 변 / 키 사이 간격(1920×1080 가상 px)")] public float keySize = 52f, keyGap = 8f;
+    [Tooltip("키 묶음과 말풍선 테두리 사이 여백(가상 px)")] public float keyBubblePadding = 22f;
     [Header("그룹 켜기")]
     public bool showMove = true, showPoseReset = true, showGiraffe = true, showIce = true, showTennis = true, showSquid = true;
     [HideInInspector] public bool showStretch = true; // Legacy field; showGiraffe controls the complete practice sequence.
@@ -89,7 +89,6 @@ public partial class KeyTutorial : MonoBehaviour
         public int ownerLeg = -1;
         public PowerPracticeProgress practice;
         public System.Func<int,bool> held, effect;
-        public System.Func<string> caption;
         public System.Action<int> beginAction;
         public System.Func<bool> skipIf;
         public System.Func<int,bool> releaseEffect;
@@ -110,7 +109,7 @@ public partial class KeyTutorial : MonoBehaviour
     ArticulationBody root; TableInput ti; NetLegLink link; GiraffeMode giraffe; IcePower ice; TennisMode tennis; SquidMode squid; ArtSceneReset asr; LegColorXray xray;
     CameraFollow camFollow; bool menuScene; float readyT = -1f; bool legColorShown;
     GameObject board; CanvasGroup boardGroup; Transform keysRoot; GameObject template, templateEnter, templateShift; Text title, note; Font arrowFont;
-    bool thoughtWant; float thoughtAlpha; string thoughtText = ""; bool thoughtRight = true;
+    bool thoughtWant; float thoughtAlpha;
     float bobPhase; Vector3 baseScale; Vector2 boardPx; Image paper; Rect boardVp = new Rect(0.1f, 0.5f, 0.16f, 0.12f);
     RectTransform titleTab, noteTab; Text titleTabText, noteTabText; int titleFont0, noteFont0; string titleShown, noteShown;
 
@@ -118,11 +117,11 @@ public partial class KeyTutorial : MonoBehaviour
     float hallwayAlpha;
     readonly int[] hallwayKeyMasks = new int[4];
     readonly float[] hallwayAllPressedAt = { -1f, -1f, -1f, -1f };
-    float hallwayCompletionRemaining;
-    public Rect HallwayBubbleRect { get; private set; }
-    public Vector2 HallwayTailTarget { get; private set; }
+    /// <summary>[검증용] 지금 그린 키 말풍선의 원 중심·반지름과 꼬리가 가리키는 점(가상 px).</summary>
+    public Vector2 KeyBubbleCenter { get; private set; }
+    public float KeyBubbleRadius { get; private set; }
+    public Vector2 KeyBubbleTarget { get; private set; }
     public int HallwayKeyMask(int leg) => leg >= 0 && leg < 4 ? hallwayKeyMasks[leg] : 0;
-    GUIStyle hallwayHeading, hallwayFooter, hallwayKey;
     MeshRenderer[] hallwayTableMeshes;
 
     void Awake() { AbilityComponents.Ensure(gameObject); }
@@ -238,8 +237,7 @@ public partial class KeyTutorial : MonoBehaviour
                 if (hallway != null)
                 {
                     if (xray != null) { xray.SetTutorialMask(-1); xray.SetOn(true); }
-                    legColorShown = true; PlayerPrefs.SetInt(LegColorPref, 1); PlayerPrefs.Save();
-                    hallwayCompletionRemaining = noteSeconds;
+                    legColorShown = true; PlayerPrefs.SetInt(LegColorPref, 1); PlayerPrefs.Save();   // (걷기 완료 안내 말풍선은 없앰 — ★2026-11-25)
                 }
             };
         }
@@ -317,8 +315,9 @@ public partial class KeyTutorial : MonoBehaviour
         if (ready && !legsCaptured) { legsCaptured = true; for (int i = 0; i < 4; i++) legMine[i] = Mine(i); }
 
         // ① 시작된 레슨의 완료(상태)·만료 — 가려져 있는 레슨도 포함(조용히 끝남)
+        //    능력 안내(practice)도 써 보지 않은 채 expire가 지나면 넘어간다(★2026-11-25)
         if (ok) foreach (var l in lessons)
-            if (l.practice == null && l.started && !l.finished && ((l.achieved != null && l.achieved()) || (l.expire > 0f && l.visibleT >= l.expire))) Finish(l);
+            if (l.started && !l.finished && ((l.practice == null && l.achieved != null && l.achieved()) || (l.expire > 0f && l.visibleT >= l.expire))) Finish(l);
 
         // ② 지금 차례인 레슨 = 목록 순서에서 '안 끝났고 띄울 수 있는' 첫 번째. 새 레슨은 조작 가능 + appearDelay 뒤에만 시작
         if (ok)
@@ -341,21 +340,11 @@ public partial class KeyTutorial : MonoBehaviour
 
         if (hallway != null && hallway.IntroFinished && xray != null && !moveDone)
             xray.SetTutorialMask(cur != null && cur.id.StartsWith("move") ? 1 << (cur.id[cur.id.Length-1]-'0') : 0);
-        if (ok && hallwayCompletionRemaining > 0f) hallwayCompletionRemaining = Mathf.Max(0f, hallwayCompletionRemaining - dt);
 
-        // ③ 뒤집힘 → 상상 말풍선(+ 남은 횟수가 있으면 '1' 키캡). 벽 등반·우주는 ArtSceneReset.FlipPromptActive가 false. 뒤집힌 동안 다른 레슨은 숨음
+        // ③ 뒤집힘 → 키 말풍선에 '1' 키캡만(★2026-11-25 글 없앰 — 바로서기를 다 썼으면 'F1'). 벽 등반·우주는 ArtSceneReset.FlipPromptActive가 false. 뒤집힌 동안 다른 레슨은 숨음
         bool flip = showPoseReset && ok && asr != null && asr.FlipPromptActive;
         bool canReset = ArtSceneReset.Unlimited || (asr != null && asr.PoseResetsLeft > 0);
-        if (flip && !thoughtWant)
-        {
-            bool first = PlayerPrefs.GetInt(FlipPref, 0) == 0;
-            if (!canReset) thoughtText = L.T("바로서기를 다 썼어요…\nF1로 다시 시작", "no pose fixes left…\nrestart with F1");
-            else if (first) thoughtText = ArtSceneReset.Unlimited
-                ? L.T("뒤집혔어요!\n1을 누르면 바로서기\n(이 난이도에선 무제한)", "flipped over!\npress 1 to stand up\n(unlimited here)")
-                : L.T("뒤집혔어요!\n1을 누르면 바로서기\n남은 횟수는 왼쪽 위 동그라미", "flipped over!\npress 1 to stand up\ntop-left circle = tries left");
-            else thoughtText = L.T("뒤집혔어요!\n1을 누르면 바로서기", "flipped over!\npress 1 to stand up");
-            if (first && canReset) { PlayerPrefs.SetInt(FlipPref, 1); PlayerPrefs.Save(); }
-        }
+        if (flip) flipKey = canReset ? "1" : "F1";
         thoughtWant = flip;
         if (flip && canReset && !HasCap("pose")) Add(Key.Digit1, "pose", Color.white, false);
         if (!flip && HasCap("pose")) DismissGroup("pose");   // 스스로 일어났거나 상황 종료 → 지움
@@ -368,11 +357,11 @@ public partial class KeyTutorial : MonoBehaviour
             {
                 int action = cur.practice.Stage;
                 if (cur.practice.Tick(dt,cur.held(action),cur.effect(action),cur.releaseEffect==null||cur.releaseEffect(action)))
-                {if(cur.practice.Complete)Finish(cur);else cur.beginAction?.Invoke(cur.practice.Stage);}
+                {if(cur.practice.Complete)Finish(cur);else {cur.visibleT=0f;cur.beginAction?.Invoke(cur.practice.Stage);}}   // 다음 단계도 같은 시간만큼 보여 줌
             }
             else cur.practice.Suspend();
         }
-        titleText = flip ? (HasCap("pose") ? L.T("1 = 바로서기", "1 = stand up") : "") : (cur != null && cur.hint != null ? cur.hint() : "");
+        titleText = "";   // 글 없이 키만(★2026-11-25)
 
         // ④ 키캡: 보이는 그룹만 알파 1(나머지는 숨음), 직접 누르면 그 레슨 완료
         var kb = Keyboard.current; string pressedGroup = null;
@@ -414,8 +403,7 @@ public partial class KeyTutorial : MonoBehaviour
             boardGroup.alpha = Mathf.MoveTowards(boardGroup.alpha, want ? 1f : 0f, dt / boardFadeSeconds);
             if (!want && boardGroup.alpha <= 0f) board.SetActive(false);
         }
-        bool hallwayWant = hallway != null && hallway.IntroFinished && !hallway.IsFalling && !flip && ok
-            && (hallwayMove || hallwayCompletionRemaining > 0f);
+        bool hallwayWant = hallway != null && hallway.IntroFinished && !hallway.IsFalling && !flip && ok && hallwayMove;
         hallwayAlpha = Mathf.MoveTowards(hallwayAlpha, hallwayWant ? 1f : 0f, dt / boardFadeSeconds);
         // 말풍선 페이드(그리기는 OnGUI)
         thoughtAlpha = Mathf.MoveTowards(thoughtAlpha, thoughtWant && ok ? 1f : 0f, dt / boardFadeSeconds);
@@ -470,100 +458,136 @@ public partial class KeyTutorial : MonoBehaviour
         GUI.color = prev;
     }
 
+    string flipKey = "1";
+
     void OnGUI()
     {
         if (CheatMode.Active || menuScene || root == null || Time.timeScale <= 0f || LetterOverlay.IsOpen || Event.current.type != EventType.Repaint) return;
-        if (hallway != null && !thoughtWant && hallwayAlpha > 0.001f) DrawHallwayThought();
-        if (hallway != null && !moveDone && cur != null && cur.id.StartsWith("move") && hallwayAlpha > .5f) SkipHint.Draw();
-        bool boardOn = board != null && board.activeSelf && boardGroup != null && boardGroup.alpha > 0.01f;
-        bool drawThought = thoughtAlpha > 0.001f && !string.IsNullOrEmpty(thoughtText);
-        if (!boardOn && !drawThought) return;
+        bool move = cur != null && !cur.finished && cur.id.StartsWith("move");
+        if (hallway != null && move && !moveDone && hallwayAlpha > .5f) SkipHint.Draw();
         var cam = Camera.main; if (cam == null) return;
-        UiKit.ApplyKoreanFont();
+        bool boardOn = board != null && board.activeSelf && boardGroup != null && boardGroup.alpha > 0.01f;
 
-        if (boardOn && !drawThought && cur != null && !cur.finished) DrawLessonThought();
-
-        if (drawThought)
+        // 지금 보여 줄 키 묶음 하나(글 없음): 뒤집힘 → 걷기 → 능력 순
+        float alpha; view.Clear(); viewCross = false; viewLeg = -1; string group;
+        if (thoughtAlpha > 0.001f)
         {
-            ThoughtBubbleUI.Begin();
-            if (ThoughtBubbleUI.GuiPoint(cam, root.transform.position + Vector3.up * thoughtAnchorUp, out var anchor))
-            {
-                // 화면 오른쪽 여유가 없으면 왼쪽으로
-                thoughtRight = anchor.x + thoughtOffsetPx.x + thoughtSize.x < ThoughtBubbleUI.VW - 24f || anchor.x < ThoughtBubbleUI.VW * 0.5f;
-                var rect = ThoughtBubbleUI.PlaceRect(anchor, thoughtSize.x, thoughtSize.y, thoughtRight, thoughtOffsetPx.x, thoughtOffsetPx.y);
-                float grow = Mathf.Lerp(0.7f, 1f, ThoughtBubbleUI.EaseOut(thoughtAlpha));
-                rect = ThoughtBubbleUI.ScaleFromCenter(rect, grow);
-                var tailAnchor = anchor + new Vector2(thoughtRight ? thoughtTailOffsetPx.x : -thoughtTailOffsetPx.x, -thoughtTailOffsetPx.y);
-                rect=ThoughtBubbleUI.FitTail(rect,tailAnchor);
-                ThoughtBubbleUI.DrawTail(rect, tailAnchor, thoughtAlpha);
-                ThoughtBubbleUI.DrawBubble(rect, thoughtAlpha, thoughtText, 36);
-            }
-            ThoughtBubbleUI.End();
+            alpha = thoughtAlpha; group = "flip";
+            view.Add(new KeyView { label = flipKey, pressed = Held(flipKey == "1" ? Key.Digit1 : Key.F1) });
         }
+        else if (move && (hallway != null ? hallway.IntroFinished && hallwayAlpha > 0.001f : boardOn))
+        {
+            alpha = hallway != null ? hallwayAlpha : boardGroup.alpha; group = cur.id;
+            BuildMoveView(cur.id[cur.id.Length - 1] - '0');
+        }
+        else if (cur != null && !cur.finished && cur.practice != null && boardOn)
+        {
+            alpha = boardGroup.alpha; group = cur.id;
+            BuildPowerView();
+        }
+        else return;
+        if (view.Count == 0 || alpha <= 0.001f) return;
+        UiKit.ApplyKoreanFont();
+        DrawKeyBubble(cam, group, alpha);
     }
 
-    // 기존 상상 구름과 손글씨를 그대로 사용하며, 키캡도 구름 안에서 입력에 반응한다.
-    void DrawHallwayThought()
+    // ───────────────────────── 키 말풍선(★2026-11-25) ─────────────────────────
+    // 글 없이 키캡만 든 동그란 말풍선(우주 씬의 BubbleRound). 꼬리는 그 키가 움직이는 다리(없으면 테이블)를 가리킨다.
+    struct KeyView { public string label; public Color tint; public bool hasTint, pressed, lit, done, dim; }
+    readonly List<KeyView> view = new List<KeyView>();
+    bool viewCross; int viewLeg;
+    string bubbleGroup; Vector2 bubbleCenter;
+    static bool Held(Key key) => Keyboard.current != null && Keyboard.current[key].isPressed;
+    static string CapLabel(Key key) { string s = LabelOf(key); return s == "−" ? "-" : s; }   // 본문 글꼴에 '−'(U+2212) 글리프가 없음
+
+    /// <summary>걷기: 그 다리의 네 방향 키(위 / 왼쪽·아래·오른쪽). 눌러 본 방향은 다리 색으로 진해진다.</summary>
+    void BuildMoveView(int leg)
     {
-        var cam = Camera.main;
-        if (cam == null || Time.timeScale == 0f || LetterOverlay.IsOpen || !hallway.IntroFinished || (moveDone && hallwayCompletionRemaining <= 0f)) return;
-        bool move = cur != null && cur.id.StartsWith("move");
-        if(!move && hallwayCompletionRemaining<=0f)return;
-        ThoughtBubbleUI.Begin();
-        int slot=move?cur.id[cur.id.Length-1]-'0':0;
-        var mesh=LegLayout.Find(transform.root,slot);
-        Vector2 anchor=new Vector2(960,650);
-        Rect targetBounds=mesh!=null?ThoughtTailLayout.TargetBounds(cam,mesh):new Rect(anchor.x-32,anchor.y-32,64,64);
-        anchor=targetBounds.center;
-        const float width=540f;float height=ThoughtBubbleUI.WideHeight(width);
-        bool left=slot%2==0;
-        var rect=new Rect(left?anchor.x-width-100f:anchor.x+100f,anchor.y-height-(slot<2?25f:165f),width,height);
-        rect.x=Mathf.Clamp(rect.x,24f,ThoughtBubbleUI.VW-width-24f);
-        rect.y=Mathf.Clamp(rect.y,140f,ThoughtBubbleUI.VH-height-24f);
-        if(hallwayCompletionRemaining>0f)rect=new Rect(100,180,720,ThoughtBubbleUI.WideHeight(720));
-        rect=ThoughtBubbleUI.FitTail(rect,targetBounds);
-        HallwayBubbleRect=rect;HallwayTailTarget=anchor;
-        ThoughtBubbleUI.DrawPointingTail(rect,anchor,hallwayAlpha);
-        if (hallwayCompletionRemaining > 0f)
+        Key[] keys = { Map[leg][0], Map[leg][2], Map[leg][1], Map[leg][3] };   // 위, 왼쪽, 아래, 오른쪽
+        // 네 번째 다리는 자판 그림에 있는 보조 키([ ; ' Enter)로 보여 준다
+        if (leg == 3)
+            foreach (var lc in transform.root.GetComponentsInChildren<ArtLegController>(true))
+                if ((int)lc.controlSet == leg && lc.altUp != Key.None && lc.altDown != Key.None && lc.altLeft != Key.None && lc.altRight != Key.None)
+                    keys = new[] { lc.altUp, lc.altLeft, lc.altDown, lc.altRight };
+        int[] direction = { 0, 2, 1, 3 };   // TableInput 방향 비트: 위 0, 아래 1, 왼쪽 2, 오른쪽 3
+        int mask = ti != null ? ti.GetDirectionMask((LegControlSet)leg) : 0;
+        for (int n = 0; n < 4; n++)
         {
-            ThoughtBubbleUI.DrawWideBubble(rect, hallwayAlpha,
-                L.T("이제 네 다리의 색이 모두 켜졌어!\nESC → 옵션에서\n다리 색 표시를 끌 수 있어.",
-                    "All four leg colors are on!\nTurn them off in\nESC → Options."), 24);
+            bool pressed = (mask & (1 << direction[n])) != 0, tried = (hallwayKeyMasks[leg] & (1 << direction[n])) != 0;
+            view.Add(new KeyView { label = CapLabel(keys[n]), tint = LegPalette.BySlot[leg], hasTint = true, pressed = pressed, lit = tried });
+        }
+        viewCross = true; viewLeg = leg;
+    }
+
+    /// <summary>능력: 그 능력의 키. 힘이 꺼져 있으면 켜는 숫자 키 하나만.</summary>
+    void BuildPowerView()
+    {
+        viewLeg = cur.ownerLeg;
+        if (!PowerOn(cur.power)) { var number = PowerKey(cur.power); view.Add(new KeyView { label = CapLabel(number), pressed = Held(number) }); return; }
+        foreach (var cap in caps)
+        {
+            if (cap.done || cap.passive || cap.group != cur.id) continue;
+            bool staged = cap.practiceAction >= 0;
+            view.Add(new KeyView { label = CapLabel(cap.key), tint = cap.tint, hasTint = cap.hasTint, pressed = Held(cap.key),
+                done = staged && cur.practice.Stage > cap.practiceAction, dim = staged && cur.practice.Stage < cap.practiceAction });
+        }
+        viewCross = cur.id == "iceSlide" && view.Count == 4;
+    }
+
+    void DrawKeyBubble(Camera cam, string group, float alpha)
+    {
+        ThoughtBubbleUI.Begin();
+        if (!TryHallwayTableRect(cam, out var table)) { ThoughtBubbleUI.End(); return; }
+        Vector2 target = table.center; bool onLeg = false;
+        if (viewLeg >= 0)
+        {
+            var leg = LegLayout.Find(transform.root, viewLeg);
+            if (leg != null)
+            {
+                var bounds = ThoughtTailLayout.TargetBounds(cam, leg);
+                if (!float.IsInfinity(bounds.xMin) && !float.IsInfinity(bounds.yMin) && bounds.width + bounds.height > 0f) { target = bounds.center; onLeg = true; }
+            }
+        }
+        int count = view.Count; float k = keySize, g = keyGap;
+        float width = viewCross ? 3f * k + 2f * g : count * k + (count - 1) * g, height = viewCross ? 2f * k + g : k;
+        float radius = KeyBubbleUI.RadiusFor(width, height, keyBubblePadding);
+        float reach = radius * KeyBubbleUI.TailReach;   // 원 중심에서 꼬리 끝까지
+
+        // 자리: 다리 안내는 그 다리의 바깥쪽 위, 테이블 안내는 테이블 왼쪽 위. 꼬리 끝이 대상에 닿을 만큼 떨어뜨린다.
+        Vector2 desired;
+        if (onLeg)
+        {
+            float side = target.x < table.center.x ? -1f : 1f;
+            Vector2 away = new Vector2(side, target.y < table.center.y ? -.9f : -.45f).normalized;
+            desired = target + away * (reach + 8f);
         }
         else
         {
-            ThoughtBubbleUI.DrawWideBubble(rect, hallwayAlpha, "");
-            if (hallwayHeading == null)
-            {
-                hallwayHeading = HandUI.Style(26, Color.black, thin:true); hallwayHeading.wordWrap = true;
-                hallwayFooter = HandUI.Style(18, Color.black, thin:true); hallwayFooter.wordWrap = true;
-                hallwayKey = HandUI.Style(24, Color.black);
-                if (arrowFont != null) hallwayKey.font = arrowFont;
-            }
-            int leg = cur.id[cur.id.Length - 1] - '0';
-            int pressedCount = 0; for (int d=0;d<4;d++) if ((hallwayKeyMasks[leg] & (1<<d)) != 0) pressedCount++;
-            bool touched = pressedCount > 0;
-            string heading = touched ? L.T("네 방향을 모두 움직여 보자!", "Try all four directions!")
-                : L.F("{0}를 모두 눌러 보자!", "Try every {0} key!", LegLayout.Keys(leg));
-            var old = GUI.color; GUI.color = new Color(1f, 1f, 1f, hallwayAlpha);
-            Rect content=ThoughtBubbleUI.WideContent(rect);
-            ThoughtBubbleUI.FittedLabel(new Rect(content.x,content.y,content.width,28),heading,hallwayHeading,26);
-            Key[] keys = { Map[leg][0], Map[leg][1], Map[leg][2], Map[leg][3] };
-            // 네 번째 다리는 기존 표지판에서 사용하던 보조 키 배치를 유지한다.
-            if (leg == 3)
-                foreach (var lc in transform.root.GetComponentsInChildren<ArtLegController>(true))
-                    if ((int)lc.controlSet == leg && lc.altUp != Key.None && lc.altDown != Key.None && lc.altLeft != Key.None && lc.altRight != Key.None)
-                        keys = new[] { lc.altUp, lc.altDown, lc.altLeft, lc.altRight };
-            float cx=content.center.x, keyTop=content.y+29f;
-            const float size=32f,gap=4f;
-            DrawThoughtKey(new Rect(cx-size*.5f,keyTop,size,size),keys[0],leg,0);
-            DrawThoughtKey(new Rect(cx-size*1.5f-gap,keyTop+size+gap,size,size),keys[2],leg,2);
-            DrawThoughtKey(new Rect(cx-size*.5f,keyTop+size+gap,size,size),keys[1],leg,1);
-            DrawThoughtKey(new Rect(cx+size*.5f+gap,keyTop+size+gap,size,size),keys[3],leg,3);
-            string footer=L.Title(LegLayout.Name(leg))+"   "+pressedCount+"/4   "+(pressedCount==4?L.T("손을 떼면 다음 다리","release to continue"):L.T("네 방향","press every key"));
-            ThoughtBubbleUI.FittedLabel(new Rect(content.x,content.yMax-20f,content.width,20f),footer,hallwayFooter,22);
-            GUI.color = old;
+            Vector2 away = new Vector2(-.62f, -.78f);
+            desired = table.center + away * (Mathf.Min(table.width, table.height) * .35f + reach);
         }
+        desired.x = Mathf.Clamp(desired.x, 24f + radius, ThoughtBubbleUI.VW - 24f - radius);
+        desired.y = Mathf.Clamp(desired.y, 140f + radius, ThoughtBubbleUI.VH - 24f - radius);
+        // 말풍선은 부드럽게 따라가고(다리가 흔들려도 덜컹거리지 않게), 꼬리는 매 프레임 대상을 바로 가리킨다
+        if (bubbleGroup != group) { bubbleGroup = group; bubbleCenter = desired; }
+        else bubbleCenter = Vector2.Lerp(bubbleCenter, desired, 1f - Mathf.Exp(-9f * Time.unscaledDeltaTime));
+        Vector2 center = bubbleCenter;
+        KeyBubbleCenter = center; KeyBubbleRadius = radius; KeyBubbleTarget = target;
+
+        float grow = Mathf.Lerp(.7f, 1f, ThoughtBubbleUI.EaseOut(alpha));
+        KeyBubbleUI.Draw(keyBubble, center, radius * grow, target, alpha);
+        var matrix = GUI.matrix;   // 키도 말풍선과 함께 커지며 나타남
+        GUI.matrix = matrix * Matrix4x4.TRS(center, Quaternion.identity, Vector3.one * grow) * Matrix4x4.TRS(-center, Quaternion.identity, Vector3.one);
+        float left = center.x - width * .5f, top = center.y - height * .5f;
+        for (int n = 0; n < count; n++)
+        {
+            var key = view[n];
+            Rect r = !viewCross ? new Rect(left + n * (k + g), top, k, k)
+                : n == 0 ? new Rect(center.x - k * .5f, top, k, k)
+                : new Rect(left + (n - 1) * (k + g), top + k + g, k, k);
+            KeyBubbleUI.Key(r, key.label, key.tint, key.hasTint, key.pressed, key.lit, key.done, key.dim, alpha);
+        }
+        GUI.matrix = matrix;
         ThoughtBubbleUI.End();
     }
 
@@ -588,90 +612,6 @@ public partial class KeyTutorial : MonoBehaviour
             && rect.yMax > 0f && rect.yMin < ThoughtBubbleUI.VH;
     }
 
-    void DrawHallwayTail(Rect bubble, Vector2 end)
-    {
-        ThoughtBubbleUI.DrawTail(bubble,end,hallwayAlpha);
-    }
-
-    GUIStyle lessonHeading,lessonCaption,lessonKey;
-    string placedLesson;
-    Rect placedTable,placedFocus,placedBubble;
-    float placeAfter;
-    public Rect PowerBubbleRect { get; private set; }
-    public Vector2 PowerTailTarget { get; private set; }
-    readonly List<Cap> thoughtCaps=new List<Cap>();
-    void DrawLessonThought()
-    {
-        var cam=Camera.main;if(cam==null||cur==null)return;
-        ThoughtBubbleUI.Begin();
-        if(!TryHallwayTableRect(cam,out var tableRect)) { ThoughtBubbleUI.End();return; }
-        Rect focus=tableRect;
-        if(cur.ownerLeg>=0)
-        {
-            var leg=LegLayout.Find(transform.root,cur.ownerLeg);
-            if(leg!=null)focus=ThoughtTailLayout.TargetBounds(cam,leg);
-        }
-        Vector2 end=focus.center;
-        float width=cur.ownerLeg>=0?660:cur.id=="stretchAll"?740:cur.id=="iceSlide"?720:680;
-        bool preferLeft=cur.ownerLeg<0 || cur.ownerLeg%2==0;
-        if(placedLesson!=cur.id || Time.unscaledTime>=placeAfter &&
-            ((placedTable.center-tableRect.center).sqrMagnitude>36 || (placedTable.size-tableRect.size).sqrMagnitude>64 || (placedFocus.center-focus.center).sqrMagnitude>36))
-        {
-            placedBubble=PowerBubbleLayout.Place(tableRect,focus,width,preferLeft);
-            placedTable=tableRect;placedFocus=focus;placedLesson=cur.id;placeAfter=Time.unscaledTime+.10f;
-        }
-        var r=placedBubble;
-        if(!PowerBubbleLayout.Clear(r,tableRect,end))
-            r=placedBubble=PowerBubbleLayout.Place(tableRect,focus,width,preferLeft);
-        PowerBubbleRect=r;PowerTailTarget=end;
-        float alpha=boardGroup.alpha;
-        ThoughtBubbleUI.DrawTail(r,end,alpha);ThoughtBubbleUI.DrawWideBubble(r,alpha);
-        if(lessonHeading==null){lessonHeading=HandUI.Style(22,Color.black,thin:true);lessonHeading.wordWrap=true;lessonCaption=HandUI.Style(18,Color.black,thin:true);lessonCaption.wordWrap=true;lessonKey=HandUI.Style(24,Color.black);if(arrowFont!=null)lessonKey.font=arrowFont;}
-        var old=GUI.color;GUI.color=new Color(1,1,1,alpha);
-        Rect content=ThoughtBubbleUI.WideContent(r);
-        ThoughtBubbleUI.FittedLabel(new Rect(content.x,content.y,content.width,32),titleText,lessonHeading,26);
-        thoughtCaps.Clear();foreach(var cap in caps)if(!cap.done&&cap.group==visibleGroup)thoughtCaps.Add(cap);
-        int count=thoughtCaps.Count,columns=Mathf.Min(6,count),rows=Mathf.CeilToInt(count/6f);
-        float keySize=cur.practice!=null?48:40,gap=cur.practice!=null?14:8;
-        float top=content.y+38;
-        for(int n=0;n<count;n++)
-        {
-            int row=n/6,index=n%6,inRow=Mathf.Min(6,count-row*6);
-            float left=r.center.x-(inRow*keySize+(inRow-1)*gap)*.5f;
-            DrawLiveKey(new Rect(left+index*(keySize+gap),top+row*(keySize+gap),keySize,keySize),thoughtCaps[n],alpha);
-        }
-        string hint=cur.caption!=null?cur.caption():P("표시된 키를 눌러 해 보자","Try the highlighted keys","表示されたキーを押そう","试试标出的按键");
-        GUI.color=new Color(1,1,1,alpha);ThoughtBubbleUI.FittedLabel(new Rect(content.x,content.yMax-40,content.width,40),hint,lessonCaption,22);
-        GUI.color=old;ThoughtBubbleUI.End();
-    }
-    void DrawLiveKey(Rect r,Cap cap,float alpha)
-    {
-        bool pressed=Keyboard.current!=null&&Keyboard.current[cap.key].isPressed;if(pressed)r.y+=3;
-        bool completed=cur!=null&&cur.practice!=null&&cap.practiceAction>=0&&cur.practice.Stage>cap.practiceAction;
-        bool current=cur!=null&&cur.practice!=null&&cap.practiceAction==cur.practice.Stage;
-        Color tint=completed?new Color(.66f,.86f,.60f):cap.hasTint?Color.Lerp(Color.white,cap.tint,pressed?.65f:current?.4f:.18f):Color.white;
-        var old=GUI.color;GUI.color=new Color(tint.r,tint.g,tint.b,alpha);HandUI.Paper(r,HandUI.BoxTile);
-        tint.a=alpha;UiKit.Fill(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),tint);
-        if(cap.hasTint){var stripe=cap.tint;stripe.a=alpha;UiKit.Fill(new Rect(r.x+7,r.yMax-8,r.width-14,4),stripe);}
-        GUI.color=new Color(1,1,1,cap.passive?alpha*.5f:alpha);string key=LabelOf(cap.key);lessonKey.fontSize=key.Length>2?16:cur!=null&&cur.id=="stretchAll"&&!cap.passive?38:28;GUI.Label(r,key,lessonKey);GUI.color=old;
-    }
-
-    void DrawThoughtKey(Rect r, Key key, int leg, int direction)
-    {
-        int mask = ti != null ? ti.GetDirectionMask((LegControlSet)leg) : 0;
-        bool pressed = (mask & (1 << direction)) != 0;
-        if (pressed) r.y += 4f;
-        bool completed = (hallwayKeyMasks[leg] & (1 << direction)) != 0;
-        Color tint = Color.Lerp(Color.white, LegPalette.BySlot[leg], completed ? (pressed ? .9f : .7f) : .16f);
-        var old = GUI.color;GUI.color=new Color(1,1,1,hallwayAlpha);
-        UiKit.Fill(r,Color.black);
-        UiKit.Fill(new Rect(r.x+1.5f,r.y+1.5f,r.width-3f,r.height-3f),tint);
-        UiKit.Fill(new Rect(r.x+3f,r.yMax-5f,r.width-6f,3f),LegPalette.BySlot[leg]);
-        GUI.color = new Color(1f, 1f, 1f, hallwayAlpha);
-        int oldSize = hallwayKey.fontSize; hallwayKey.fontSize = key == Key.Enter ? 12 : 23;
-        GUI.Label(r, LabelOf(key), hallwayKey); hallwayKey.fontSize = oldSize;
-        GUI.color = old;
-    }
 
     // ★v7 표지판은 상상 말풍선처럼 '화면에 고정': 카메라가 다 움직인 뒤(렌더 직전) 카메라 기준으로 놓는다 — LateUpdate 순서 무관, 1프레임 지연 없음
     void OnEnable() { UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += OnBeginCamera; }
@@ -761,11 +701,11 @@ public partial class KeyTutorial : MonoBehaviour
     public bool MoveDone => moveDone;
     public string TitleText => titleText;
     public int PracticeStage => cur?.practice?.Stage ?? -1;
-    public string PracticeCaption => cur?.caption!=null?cur.caption():"";
     public string GrantedList => string.Join(",", granted);
     public bool BoardVisible => board != null && board.activeSelf && boardGroup != null && boardGroup.alpha > 0.5f;
     public bool ThoughtVisible => thoughtAlpha > 0.5f;
-    public string ThoughtText => thoughtText;
+    /// <summary>뒤집혔을 때 말풍선에 뜨는 키("1", 바로서기를 다 썼으면 "F1").</summary>
+    public string FlipKey => flipKey;
     public void RestoreKnownPowers(int mask)
     {
         string[] names={"giraffe","tennis","ice","squid"};

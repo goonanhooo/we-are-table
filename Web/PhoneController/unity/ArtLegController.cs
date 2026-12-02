@@ -433,4 +433,13 @@ public class ArtLegController : MonoBehaviour
             var yd = yawAb.xDrive; yd.target = 0f; yd.targetVelocity = 0f; yawAb.xDrive = yd;
         }
     }
+
+    /// <summary>스윙 한계각을 실행 중에 바꾼다(테니스 모드: ±180 = 다리를 상판 위로 완전히 넘겨 뒤집힌 채로도 설 수 있음).</summary>
+    public void SetSwingLimit(float deg)
+    {
+        swingLimit = deg;
+        if (ab == null) return;
+        var xd = ab.xDrive; xd.lowerLimit = -deg; xd.upperLimit = deg; ab.xDrive = xd;
+        ab.WakeUp();
+    }
 }

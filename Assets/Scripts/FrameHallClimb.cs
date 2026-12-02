@@ -24,7 +24,7 @@ public class FrameHallClimb : MonoBehaviour
     public Transform holeAnchor;
     [Tooltip("애벌레 등장 경로(순서대로, 첫 점=벽 속, 마지막 점=머리 정지점).")]
     public Transform[] emergePath;
-    [Tooltip("말풍선 앵커(비어 있으면 머리 위 0.45).")]
+    [Tooltip("말풍선 꼬리가 가리킬 점 — 애벌레 몸이 없을 때만 쓰는 예비 값. 평소엔 꼬리가 애벌레 머리(첫 공)를 따라간다.")]
     public Transform bubblePoint;
     [Tooltip("클로즈업 카메라 위치 / 바라볼 점")]
     public Transform camCloseup, camCloseupLook;
@@ -37,8 +37,8 @@ public class FrameHallClimb : MonoBehaviour
     public float camIntroSeconds = 1.6f, camGlowSeconds = 1.4f, camShoulderSeconds = 1.2f;
     [Tooltip("시선 추적 부드러움(클수록 빠르게 따라감)")]
     public float lookFollowSpeed = 4f;
-    [Tooltip("★말풍선 화면 위치: 앵커 기준 좌우(-1 왼쪽 / 0 가운데 / 1 오른쪽) · 가로 여백(px) · 위로 띄우기(px). 애벌레 몸과 겹치면 조절")]
-    public float bubbleSide = -1f, bubbleGapX = 55f, bubbleGapY = 0f;
+    [Tooltip("★말풍선을 머리의 어느 쪽에 둘지(-1 왼쪽 / 1 오른쪽) · 머리 공과 꼬리 끝 사이 틈(화면 px). 말풍선은 머리 바로 옆에 붙는다")]
+    public float bubbleSide = -1f, bubbleHeadGap = 4f;
     [Tooltip("컷씬 애벌레(자식 구 8개 = 몸통, 평소 비활성). 크기/재질은 자식에서 편집.")]
     public Transform cutsceneChain;
     [Tooltip("퇴장 경로(순서대로 — 마지막은 벽 위 구멍 너머).")]
@@ -47,6 +47,10 @@ public class FrameHallClimb : MonoBehaviour
     public TennisCaterpillar goodbyeCat;
     [Tooltip("힘 전달 빛 구슬(씬 배치, 평소 비활성). 재질/라이트는 오브젝트에서 편집.")]
     public GameObject orb;
+    [Tooltip("★애벌레가 빛과 함께 건네는 테니스공 4개(씬 배치, 평소 비활성). 테이블 윗판 옆 관절 자리로 날아가 박힌다. 크기/재질은 오브젝트에서 편집")]
+    public Transform[] giftBalls;
+    [Tooltip("선물 공: 포물선 높이 · 공 사이 출발 간격(초) · 날아가며 도는 속도(도/초)")]
+    public float giftArc = 0.9f, giftStagger = 0.18f, giftSpin = 540f;
     [Tooltip("★2026-09-04 컷씬 핀조명(스포트, 평소 꺼짐): 시작 시 쥐구멍을 비추고 애벌레 머리를 따라감. 끝나면 서서히 꺼짐. 위치/각도/세기는 오브젝트에서 편집")]
     public Light cutsceneSpot;
     [Tooltip("핀조명 추적 부드러움(클수록 빠르게)")] public float spotFollowSpeed = 5f;
@@ -351,13 +355,32 @@ public class FrameHallClimb : MonoBehaviour
         orbGo.SetActive(true);
         Vector3 from = head + Vector3.up * 0.35f;
         Vector3 to = (tableTop != null ? tableTop.position : table.position) + Vector3.up * 0.2f;
-        for (float t = 0; t < lightSeconds; t += Time.deltaTime)
+        // ★빛과 함께 테니스공 4개를 건넨다 — 공은 하나씩 포물선으로 날아가 윗판 옆 관절 자리에 박힌다.
+        gifts = GiftBalls();
+        var giftTo = GiftTargets(gifts.Length);
+        var giftScale0 = new Vector3[gifts.Length];
+        for (int k = 0; k < gifts.Length; k++) { giftScale0[k] = gifts[k].localScale; gifts[k].gameObject.SetActive(false); }
+        float giveSeconds = lightSeconds + giftStagger * gifts.Length;
+        for (float t = 0; t < giveSeconds; t += Time.deltaTime)
         {
-            float u = Mathf.SmoothStep(0f, 1f, t / lightSeconds);
+            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / lightSeconds));
             orbGo.transform.position = Vector3.Lerp(from, to, u);
             orbGo.transform.localScale = Vector3.one * Mathf.Lerp(orbStartScale, orbEndScale, u);
+            for (int k = 0; k < gifts.Length; k++)
+            {
+                float tk = t - giftStagger * (k + 1);
+                if (tk < 0f) continue;
+                float uk = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tk / lightSeconds));
+                var g = gifts[k];
+                if (!g.gameObject.activeSelf) g.gameObject.SetActive(true);
+                g.position = Vector3.Lerp(from, giftTo[k].position, uk) + Vector3.up * (Mathf.Sin(uk * Mathf.PI) * giftArc);
+                g.localScale = Vector3.Lerp(giftScale0[k], giftTo[k].scale, uk);
+                if (uk < 1f) g.Rotate(giftSpin * Time.deltaTime, giftSpin * 0.6f * Time.deltaTime, 0f, Space.World);
+            }
             SetCam(camW, lookW); yield return null;
         }
+        for (int k = 0; k < gifts.Length; k++) { gifts[k].position = giftTo[k].position; gifts[k].localScale = giftTo[k].scale; }
+        giftRestScale = giftScale0;
         if (orbIsScene) orbGo.SetActive(false); else Object.Destroy(orbGo);
         if (tennis != null && !netGuest) { tennis.unlocked = true; AbilityHud.Acquire(tennis, "tennis"); }
         yield return FlashTable(camW, lookW);
@@ -415,6 +438,7 @@ public class FrameHallClimb : MonoBehaviour
                 if (!netGuest) tennis.active = true;   // 게스트는 NetVisualSync가 켬
                 for (int i = 0; i < carried.Length; i++)
                     if (carried[i] != null) { carried[i].gameObject.SetActive(false); carried[i] = null; }   // 씬 공은 숨김(재생 시 다시 켬)
+                HideGifts();   // 선물 공도 숨김 — 같은 자리에 모드의 관절 공이 나타난다
                 swapped = true;
             }
             Color emi = new Color(1.1f, 1.5f, 0.7f) * (k * glowStrength);   // ★은은하게(기본 1.0, 이전 3.2)
@@ -435,6 +459,74 @@ public class FrameHallClimb : MonoBehaviour
         }
     }
 
+
+    // ── 선물 공(씬 배치 우선, 없으면 생성) ──
+    Transform[] gifts; Vector3[] giftRestScale; bool giftsAreScene;
+    struct GiftTarget { public Vector3 position, scale; }
+
+    Transform[] GiftBalls()
+    {
+        int n = 0;
+        if (giftBalls != null) foreach (var g in giftBalls) if (g != null) n++;
+        if (n > 0)
+        {
+            giftsAreScene = true;
+            var arr = new Transform[n]; int k = 0;
+            foreach (var g in giftBalls) if (g != null) arr[k++] = g;
+            return arr;
+        }
+        Debug.LogWarning("[FrameHallClimb] giftBalls가 비어 있어 선물 공을 임시로 만듭니다 — 씬에 배치해 연결하세요.", this);
+        giftsAreScene = false;
+        var made = new Transform[4];
+        for (int i = 0; i < 4; i++)
+        {
+            var s = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Object.Destroy(s.GetComponent<Collider>());
+            s.name = "GiftBall_" + i;
+            s.transform.localScale = Vector3.one * (BallR * 2f);
+            if (BallMat() != null) s.GetComponent<MeshRenderer>().sharedMaterial = BallMat();
+            made[i] = s.transform;
+        }
+        return made;
+    }
+
+    /// <summary>선물 공이 박힐 자리 = 테니스 윗판의 관절 공(JointBall_*). 없으면 윗판 네 귀퉁이.</summary>
+    GiftTarget[] GiftTargets(int n)
+    {
+        var r = new GiftTarget[n];
+        var found = new System.Collections.Generic.List<Transform>();
+        if (tennis != null && tennis.tennisTop != null)
+            foreach (Transform c in tennis.tennisTop.transform)
+                if (c.name.StartsWith("JointBall")) found.Add(c);
+        Transform top = tableTop != null ? tableTop : table;
+        for (int i = 0; i < n; i++)
+        {
+            if (i < found.Count) { r[i].position = found[i].position; r[i].scale = found[i].lossyScale; }
+            else
+            {
+                float sx = (i & 1) == 0 ? 0.58f : -0.58f, sz = (i & 2) == 0 ? 0.58f : -0.58f;
+                r[i].position = top.position + top.right * sx + top.forward * sz;
+                r[i].scale = Vector3.one * 0.26f;
+            }
+        }
+        return r;
+    }
+
+    void HideGifts()
+    {
+        if (gifts == null) return;
+        for (int k = 0; k < gifts.Length; k++)
+        {
+            if (gifts[k] == null) continue;
+            if (giftsAreScene)
+            {
+                gifts[k].gameObject.SetActive(false);
+                if (giftRestScale != null && k < giftRestScale.Length) gifts[k].localScale = giftRestScale[k];   // 다음 재생을 위해 원래 크기로
+            }
+            else Object.Destroy(gifts[k].gameObject);
+        }
+        gifts = null;
+    }
 
     // ── 컷씬용 수동 애벌레(씬 배치 자식 8개 우선, 없으면 생성) ──
 
@@ -652,20 +744,21 @@ public class FrameHallClimb : MonoBehaviour
             return;
         }
 
-        // 컷씬 말풍선 — 기린 컷씬과 동일 형식(이미지, 애벌레 왼쪽에 표시·꼬리가 애벌레를 가리킴)
+        // 컷씬 말풍선 — 꼬리가 애벌레 머리(첫 공)를 가리키고, 말풍선은 머리 바로 옆에 붙는다
         if (currentBubble != null && Camera.main != null)
         {
-            Vector3 sp = Camera.main.WorldToScreenPoint(bubbleAnchor);
+            var cam = Camera.main;
+            bool hasHead = chain != null && chain.Length > 0 && chain[0] != null;
+            Vector3 headWorld = hasHead ? chain[0].position : bubbleAnchor;
+            Vector3 sp = cam.WorldToScreenPoint(headWorld);
             if (sp.z > 0f)
             {
-                float bw = Mathf.Clamp(Screen.width * 0.30f, 240f, 420f);
-                float bh = bw * (currentBubble.height / (float)currentBubble.width);
-                float bcx = sp.x + bubbleSide * (bw * 0.5f + bubbleGapX);          // 좌우 배치
-                float bcy = (Screen.height - sp.y) - bubbleGapY;                     // 위로 띄우기
-                var r = new Rect(bcx - bw * 0.5f, bcy - bh * 0.5f, bw, bh);
-                r.x = Mathf.Max(8f, r.x);
-                r.y = Mathf.Clamp(r.y, 8f, Screen.height - bh - 8f);
-                LocalizedStoryBubble.Draw(r,currentBubble==bubble2,true,new Vector2(sp.x,Screen.height-sp.y));
+                // 화면에 보이는 머리 공의 반지름(px) — 꼬리 끝이 공 가장자리에서 멈춘다
+                float ballRadius = hasHead ? chain[0].lossyScale.x * 0.5f : BallR;
+                float radiusPx = Mathf.Abs(cam.WorldToScreenPoint(headWorld + cam.transform.right * ballRadius).x - sp.x) + bubbleHeadGap;
+                var head = new Vector2(sp.x, Screen.height - sp.y);
+                var side = new Rect(head.x + (bubbleSide > 0f ? 200f : -200f), head.y, 1f, 1f);   // 말풍선을 둘 쪽만 알려 준다
+                LocalizedStoryBubble.Draw(side, currentBubble == bubble2, true, head, radiusPx);
             }
         }
 
@@ -712,6 +805,7 @@ public class FrameHallClimb : MonoBehaviour
         if(cutsceneChain!=null)cutsceneChain.gameObject.SetActive(false);
         if(goodbyeCat!=null)goodbyeCat.gameObject.SetActive(false);
         if(orb!=null)orb.SetActive(false);if(cutsceneSpot!=null)cutsceneSpot.enabled=false;
+        HideGifts();if(giftBalls!=null)foreach(var g in giftBalls)if(g!=null)g.gameObject.SetActive(false);
     }
 
 }

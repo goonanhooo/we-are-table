@@ -131,6 +131,7 @@ public class CameraFollow : MonoBehaviour
         // ★대상(테이블)이 NaN/폭발로 비정상 위치가 되면 카메라를 따라보내지 않는다(이전 위치 유지).
         //   안 그러면 카메라/오디오리스너가 non-finite가 되어 'IsFinite(distanceAlongView)','Invalid worldAABB' 어설션 폭주.
         if (!Sane(pivot)) return;
+        if (collide) pivot = ClearPivot(pivot);
         float desiredDistance = distance;
         Vector3 backward = -(rot * Vector3.forward);
         // Shorten the orbit before reaching the supporting floor. Keep the requested
@@ -155,7 +156,8 @@ public class CameraFollow : MonoBehaviour
             }
             if (curDist < 0f) curDist = distance;
             curDist = blocked < curDist ? blocked : Mathf.MoveTowards(curDist, blocked, collisionRecover * Time.deltaTime);
-            useDist = Mathf.Min(desiredDistance, Mathf.Max(0.6f, curDist));
+            // 최소 거리(0.6)가 막힌 거리보다 길면 카메라가 벽 뒤로 넘어간다 — 막힌 곳보다 멀리는 절대 안 간다.
+            useDist = Mathf.Min(desiredDistance, Mathf.Max(Mathf.Min(0.6f, blocked), curDist));
         }
         Vector3 pos = pivot - rot * Vector3.forward * useDist;
         if (!Sane(pos)) return;
@@ -166,6 +168,28 @@ public class CameraFollow : MonoBehaviour
             return;
         }
         transform.SetPositionAndRotation(pos, rot);
+    }
+
+    /// <summary>
+    /// 테이블이 벽/경사면에 밀착하면(테니스공 등반) 시선 중심(원점+위 1.5)이 벽 속이나 벽에 딱 붙은 자리가 된다.
+    /// 그 상태로 구체 캐스트를 시작하면 벽이 '시작부터 겹침'으로 무시돼 카메라가 벽 안쪽으로 들어간다.
+    /// 윗판 바깥쪽(테이블 자신의 위 방향)에서 시선 중심까지 먼저 쏴서, 벽에 닿으면 그 앞에서 멈춘 점을 중심으로 쓴다.
+    /// </summary>
+    Vector3 ClearPivot(Vector3 pivot)
+    {
+        Vector3 start = target.position + target.up * 1.1f;
+        Vector3 delta = pivot - start; float dist = delta.magnitude;
+        if (dist < 0.01f || !Sane(start)) return pivot;
+        Vector3 dir = delta / dist; float best = dist;
+        foreach (var h in Physics.SphereCastAll(start, collisionRadius, dir, dist, collisionMask, QueryTriggerInteraction.Ignore))
+        {
+            if (h.collider == null || h.collider.transform.root == target.root) continue;
+            if (occlusionFade != null && occlusionFade.CanFadeCollider(h.collider)) continue;
+            if (h.distance <= 0f) continue;
+            if (h.distance < best) best = h.distance;
+        }
+        // 벽에 딱 닿은 채로 두면 다음 캐스트가 '시작부터 겹침'으로 그 벽을 무시한다 — 살짝 띄운다.
+        return best < dist ? start + dir * Mathf.Max(0f, best - 0.06f) : pivot;
     }
 
     // 유한하고 원점에서 너무 멀지 않은(폭발 아님) 위치인지

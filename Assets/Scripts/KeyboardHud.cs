@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// ★2026-11-01 오른쪽 아래 반투명 미니 키보드 — 키마다 그 키가 움직이는 다리 색으로 칠해 보여 준다
 /// (이동 키 = 진하게, 다리 능력 키 E/Q·Y/R·O/U·]/P = 기린·테니스·오징어 중 하나라도 얻었으면 옅게).
+/// ★2026-11-25 지금 누르고 있는 키는 눌린 모양(살짝 내려가고 진해짐)으로 보인다 — 방향키·폰 입력은 그 다리의 키에 표시.
 /// 클릭하면 조작법 화면(PauseMenu.OpenControls — 예전 키보드 그림)이 바로 열린다.
 /// 클릭은 커서가 보일 때만 된다(마우스로 시점을 돌리는 맵에서는 커서가 잠겨 있음).
 /// Table.prefab 루트에 붙어 있음 — 크기·위치·투명도는 인스펙터에서.
@@ -26,7 +27,9 @@ public class KeyboardHud : MonoBehaviour
     static readonly string[][] PowerKeys = { new[] { "E", "Q" }, new[] { "Y", "R" }, new[] { "O", "U" }, new[] { "RightBracket", "P" } };
     static readonly string[][] PowerLabels = { new[] { "E", "Q" }, new[] { "Y", "R" }, new[] { "O", "U" }, new[] { "]", "P" } };
 
-    PauseMenu pause; HallwayStage hallway; bool menu, reserving;
+    PauseMenu pause; HallwayStage hallway; TableInput input; bool menu, reserving;
+    // 자판 그림의 키 이름 → 입력 키(없는 키는 Key.None)
+    static Key[] layoutKeys; static readonly System.Collections.Generic.HashSet<string> painted = new System.Collections.Generic.HashSet<string>();
     float fade, hoverT; bool hover;
     GUIStyle keyStyle;
 
@@ -34,6 +37,7 @@ public class KeyboardHud : MonoBehaviour
     {
         pause = GetComponent<PauseMenu>();
         hallway = FindAnyObjectByType<HallwayStage>();
+        input = TableInput.Of(this);
         menu = FindAnyObjectByType<StartScreenMenu>() != null || FindAnyObjectByType<NewStartScreenUI>() != null;
     }
 
@@ -86,21 +90,62 @@ public class KeyboardHud : MonoBehaviour
         GUI.color = Color.white;
 
         bool powers = GiraffeMode.Unlocked || TennisMode.Unlocked || SquidMode.Unlocked;
+        painted.Clear();
         for (int slot = 0; slot < 4; slot++)
         {
             Color c = LegPalette.BySlot[slot];
-            for (int n = 0; n < 4; n++) Paint(img, MoveKeys[slot][n], MoveLabels[slot][n], Color.Lerp(Color.white, c, .62f), Color.Lerp(c, Color.black, .25f), a);
-            if (powers) for (int n = 0; n < 2; n++) Paint(img, PowerKeys[slot][n], PowerLabels[slot][n], Color.Lerp(Color.white, c, .26f), c, a * .8f);
+            // 그 다리의 입력(방향키·폰 포함): 위, 왼쪽, 아래, 오른쪽 / 늘이기, 줄이기
+            LegInput leg = input != null ? input.Get((LegControlSet)slot) : default;
+            bool[] move = { leg.up, leg.left, leg.down, leg.right }, power = { leg.longer, leg.shorter };
+            for (int n = 0; n < 4; n++)
+            {
+                bool down = move[n] || Down(MoveKeys[slot][n]);
+                Paint(img, MoveKeys[slot][n], MoveLabels[slot][n], Color.Lerp(Color.white, c, down ? 1f : .62f), Color.Lerp(c, Color.black, down ? .45f : .25f), a, down);
+            }
+            if (powers) for (int n = 0; n < 2; n++)
+            {
+                bool down = power[n] || Down(PowerKeys[slot][n]);
+                Paint(img, PowerKeys[slot][n], PowerLabels[slot][n], Color.Lerp(Color.white, c, down ? .8f : .26f), c, a * (down ? 1f : .8f), down);
+            }
+        }
+        // 다리 색이 없는 나머지 키: 누르고 있는 것만 회색으로 눌린 모양
+        int total = LocalizedControlGuide.KeyboardKeyCount;
+        if (layoutKeys == null || layoutKeys.Length != total)
+        {
+            layoutKeys = new Key[total];
+            for (int i = 0; i < total; i++) { LocalizedControlGuide.KeyboardKeyAt(i, out string name, out _); layoutKeys[i] = KeyOf(name); }
+        }
+        var keyboard = Keyboard.current;
+        if (keyboard != null) for (int i = 0; i < total; i++)
+        {
+            if (layoutKeys[i] == Key.None || !keyboard[layoutKeys[i]].isPressed) continue;
+            LocalizedControlGuide.KeyboardKeyAt(i, out string name, out _);
+            if (painted.Contains(name)) continue;
+            Paint(img, name, "", new Color(.62f, .65f, .68f), new Color(.30f, .32f, .35f), a, true);
         }
 
         GUI.color = old; GUI.matrix = matrix; GUI.depth = depth;
     }
 
-    void Paint(Rect img, string key, string label, Color fill, Color border, float a)
+    static bool Down(string name) { var keyboard = Keyboard.current; var key = KeyOf(name); return keyboard != null && key != Key.None && keyboard[key].isPressed; }
+    static Key KeyOf(string name)
     {
-        if (!LocalizedControlGuide.KeyboardKey(key, out var px)) return;
+        if (name == "Menu") return Key.ContextMenu;
+        return System.Enum.TryParse(name, out Key key) ? key : Key.None;
+    }
+
+    void Paint(Rect img, string key, string label, Color fill, Color border, float a, bool pressed = false)
+    {
+        if (!LocalizedControlGuide.KeyboardKey(key, out var px))
+        {
+            // 다리 키가 아닌 장식 키(Tab·Ctrl 등)는 이름으로 직접 찾는다
+            bool found = false;
+            for (int i = 0; i < LocalizedControlGuide.KeyboardKeyCount && !found; i++) { LocalizedControlGuide.KeyboardKeyAt(i, out string name, out px); found = name == key; }
+            if (!found) return;
+        }
+        painted.Add(key);
         float s = img.width / Crop.width;
-        var r = new Rect(img.x + (px.x - Crop.x) * s, img.y + (px.y - Crop.y) * s, px.width * s, px.height * s);
+        var r = new Rect(img.x + (px.x - Crop.x) * s, img.y + (px.y - Crop.y) * s + (pressed ? 1.5f : 0f), px.width * s, px.height * s);
         border.a = a; fill.a = a;
         Round(r, border, 4f); Round(new Rect(r.x + 1.5f, r.y + 1.5f, r.width - 3f, r.height - 3f), fill, 3f);
         keyStyle.fontSize = Mathf.Max(6, Mathf.RoundToInt(r.height * (label.Length > 1 ? .36f : .6f)));   // 키 크기에 맞춤

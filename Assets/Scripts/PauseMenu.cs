@@ -171,7 +171,8 @@ public class PauseMenu : MonoBehaviour
         // 아래 줄: 시작 화면=왼쪽 '뒤로' / 인게임=오른쪽 '계속하기'(주요)
         float by = Panel.yMax - S5 - HM;
         resumeBtn = handMode ? new Rect(x, by, 320f, HM) : new Rect(Panel.xMax - S5 - 400f, by, 400f, HM);
-        cheatBtn = handMode ? new Rect(x + 320f + S4, by, 320f, HM) : new Rect(x, by, 320f, HM);   // 숨은 치트(호버해야만 보임)
+        // 치트(에디터 전용 — 빌드에는 없음): 켜면 모든 능력·비행·순간이동·맵 고르기
+        cheatBtn = !CheatMode.Available ? Off : handMode ? new Rect(x + 320f + S4, by, 320f, HM) : new Rect(x, by, 320f, HM);
         mapsBtn = MapsAvailable ? new Rect(cheatBtn.xMax + S4, by, resumeBtn.x - S4 - (cheatBtn.xMax + S4), HM) : Off;
     }
 
@@ -485,9 +486,8 @@ public class PauseMenu : MonoBehaviour
         }
         else BackVisual(resumeBtn);
 
-        // 숨은 치트: 빈 자리에 호버해야만 보임(기존과 동일)
-        if (cheatBtn.Contains(gm))
-            JourneyMenuUI.Text(cheatBtn, L.T("치트: ", "Cheat: ", "チート: ", "作弊: ") + (CheatMode.Active ? "ON" : "OFF"), JourneyMenuUI.TXS, JourneyMenuUI.Muted, TextAnchor.MiddleCenter);
+        // 치트: 에디터에서만 보이는 켜기/끄기 버튼(빌드에는 없음)
+        if (cheatBtn.width > 0f) ToggleRow(cheatBtn, L.T("치트", "Cheat", "チート", "作弊"), CheatMode.Active);
     }
 
     void DrawMapsScreen()

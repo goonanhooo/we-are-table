@@ -141,14 +141,13 @@ public partial class LevelSelect : MonoBehaviour
     }
     void DrawStageSelect()
     {
-        Heading(L.T("어디서 시작할까요","Where to start","どこから始める？","从哪里开始"));
         uint mask=CheckpointProgress.Mask;journey.Draw(new Rect(80,Top,1440,368),mask);
         float ry=Top+368+JourneyMenuUI.S4;
         if(JourneyMenuUI.ArrowButton(new Rect(80,ry,88,JourneyMenuUI.HS),-1,journey.Selected>0))journey.Select(journey.Selected-1);
         if(JourneyMenuUI.ArrowButton(new Rect(1432,ry,88,JourneyMenuUI.HS),1,journey.Selected<15))journey.Select(journey.Selected+1);
-        JourneyMenuUI.Text(new Rect(200,ry,1200,JourneyMenuUI.HS),(journey.Selected+1).ToString("00")+" / 16",JourneyMenuUI.TXS,JourneyMenuUI.Muted,TextAnchor.MiddleCenter);
         bool open=(mask&(1u<<journey.Selected))!=0;
-        if(JourneyMenuUI.Button(ActionRect,open?L.T("여기서 시작","Start here","ここから出発","从这里出发"):L.T("아직 도착하지 않은 곳","Not reached yet","まだたどり着いていません","尚未到达"),open&&!loadPending,true)){
+        // 시작 버튼은 두 화살표 버튼 사이 가운데.
+        if(JourneyMenuUI.Button(new Rect(600,ry,400,JourneyMenuUI.HS),open?L.T("여기서 시작","Start here","ここから出発","从这里出发"):L.T("아직 도착하지 않은 곳","Not reached yet","まだたどり着いていません","尚未到达"),open&&!loadPending,true)){
             int id=journey.Selected;loadPending=true;Time.timeScale=1;Close();PhoneControllerBridge.WebPlayActive=webRoute;CheckpointRuntime.Launch(id);
         }
     }

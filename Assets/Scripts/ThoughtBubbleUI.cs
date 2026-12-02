@@ -80,6 +80,82 @@ public static class ThoughtBubbleUI
         }
         GUI.color=old;
     }
+    // ── ★2026-11-25 말풍선 통일: 대사 글자 크기는 하나(TextSize), 구름 크기는 글에 맞춘다 ──
+    /// <summary>모든 대사(테이블 생각·캐릭터 말)의 글자 크기(1920×1080 가상 px).</summary>
+    public const int TextSize=40;
+    static GUIStyle measure;
+    static readonly System.Collections.Generic.Dictionary<string,(Vector2 size,string wrapped)> fits=new System.Collections.Generic.Dictionary<string,(Vector2,string)>();
+    static GUIStyle Measure(int fontSize)
+    {
+        if(measure==null){measure=HandUI.Style(fontSize,Color.black,thin:true);measure.wordWrap=false;}
+        measure.fontSize=fontSize;return measure;
+    }
+    /// <summary>글을 lines줄로 가장 고르게 나눈다(가장 긴 줄이 가장 짧아지게). 띄어쓰기가 없는 일본어·중국어는 글자 단위로 나눈다.
+    /// size = 나눈 글의 가로·세로(가상 px). OnGUI 안에서만.</summary>
+    public static string Balance(string value,int lines,int fontSize,out Vector2 size)
+    {
+        var style=Measure(fontSize);
+        if(string.IsNullOrEmpty(value)){size=Vector2.zero;return value;}
+        if(lines<=1||value.Contains("\n")){size=style.CalcSize(new GUIContent(value));return value;}
+        bool spaced=value.Contains(" ");string joiner=spaced?" ":"";
+        var tokens=new System.Collections.Generic.List<string>();
+        if(spaced)tokens.AddRange(value.Split(' '));
+        else
+        {
+            // 띄어쓰기가 없는 글: 중국어는 글자마다 나눌 수 있고, 일본어(가나가 섞인 글)는 낱말 가운데가 끊기지 않게
+            // '조사 뒤 + 다음 글자가 한자·가타카나'인 곳에서만 나눈다(예: ところに|行きたい, どうやって|動く).
+            bool kana=false;foreach(char c in value)if(c>='\u3040'&&c<='\u30ff'){kana=true;break;}
+            for(int i=0;i<value.Length;i++)
+            {
+                char c=value[i];
+                bool glue="…。、，！？!?.,」』）)".IndexOf(c)>=0;   // 줄 첫머리에 오면 안 되는 문장부호는 앞 글자에 붙인다
+                bool breakBefore=!kana;
+                if(kana&&i>0)
+                {
+                    char previous=value[i-1];
+                    bool word=(c>='\u4e00'&&c<='\u9fff')||(c>='\u30a0'&&c<='\u30ff');
+                    breakBefore=word&&"のにへをはがでとてもや、。".IndexOf(previous)>=0;
+                }
+                if(tokens.Count>0&&(glue||!breakBefore))tokens[tokens.Count-1]+=c;else tokens.Add(c.ToString());
+            }
+        }
+        int n=tokens.Count;lines=Mathf.Min(lines,n);
+        if(lines<=1){size=style.CalcSize(new GUIContent(value));return value;}
+        var width=new float[n,n];
+        for(int i=0;i<n;i++){string run="";for(int j=i;j<n;j++){run=j==i?tokens[j]:run+joiner+tokens[j];width[i,j]=style.CalcSize(new GUIContent(run)).x;}}
+        // best[k,i] = 토큰 i부터 끝까지를 k줄로 나눌 때 가장 긴 줄의 최소 폭
+        var best=new float[lines+1,n+1];var cut=new int[lines+1,n+1];
+        for(int k=0;k<=lines;k++)for(int i=0;i<=n;i++)best[k,i]=float.PositiveInfinity;
+        best[0,n]=0;
+        for(int k=1;k<=lines;k++)for(int i=n-1;i>=0;i--)for(int j=i;j<n;j++)
+        {
+            float rest=best[k-1,j+1];if(float.IsPositiveInfinity(rest))continue;
+            float worst=Mathf.Max(width[i,j],rest);
+            if(worst<best[k,i]){best[k,i]=worst;cut[k,i]=j+1;}
+        }
+        var text=new System.Text.StringBuilder();int at=0;
+        for(int k=lines;k>=1;k--){int next=cut[k,at];if(text.Length>0)text.Append('\n');for(int t=at;t<next;t++){if(t>at)text.Append(joiner);text.Append(tokens[t]);}at=next;}
+        string wrapped=text.ToString();size=style.CalcSize(new GUIContent(wrapped));return wrapped;
+    }
+    /// <summary>글에 맞는 구름 크기. 구름 그림은 가로세로 비율이 정해져 있어서(늘이지 않음) 1~3줄로 나눠 보고
+    /// 구름이 가장 작아지는 줄바꿈을 고른다. wrapped = 그 줄바꿈이 들어간 글. OnGUI 안에서만.</summary>
+    public static Vector2 FitCloud(string value,out string wrapped,int fontSize=TextSize)
+    {
+        value=L.Text(value);
+        string key=fontSize+"|"+(int)L.Current+"|"+value;
+        if(fits.TryGetValue(key,out var hit)){wrapped=hit.wrapped;return hit.size;}
+        float ratio=WideHeight(1),bestWidth=float.PositiveInfinity;wrapped=value;
+        for(int lines=1;lines<=3;lines++)
+        {
+            string candidate=Balance(value,lines,fontSize,out var text);
+            // 내용 영역 = 구름 폭의 74% × 높이의 59%(WideContent) — 둘 다 들어가는 가장 작은 구름
+            float width=Mathf.Max((text.x+10f)/.74f,(text.y+6f)/(.59f*ratio));
+            if(width<bestWidth-1f){bestWidth=width;wrapped=candidate;}
+        }
+        var size=new Vector2(bestWidth,WideHeight(bestWidth));fits[key]=(size,wrapped);return size;
+    }
+    /// <summary>테이블의 생각 = 구름. rect는 FitCloud가 준 크기, body는 FitCloud가 준 wrapped.</summary>
+    public static void DrawThought(Rect rect,float alpha,string body,int fontSize=TextSize)=>DrawWideBubble(rect,alpha,body,fontSize);
     public static float Scale=>Mathf.Min(Screen.width/VW,Screen.height/VH);
     public static void Begin(){savedMatrix=GUI.matrix;float s=Scale;GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-VW*s)*.5f,0,0),Quaternion.identity,Vector3.one*s);}
     public static void End(){GUI.matrix=savedMatrix;}

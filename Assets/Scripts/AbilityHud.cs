@@ -77,7 +77,6 @@ public class AbilityHud : MonoBehaviour
         switch(i){case 0:return Time.unscaledTime < poseLightUntil;case 1:return giraffe!=null&&giraffe.active;case 2:return tennis!=null&&tennis.active;
         case 3:return ice!=null&&ice.active;default:return squid!=null&&squid.LookOn;}
     }
-    static string Name(int i)=>i==0?L.T("바로서기","Stand up"):i==1?L.T("기린의 힘","Giraffe"):i==2?L.T("테니스공의 힘","Tennis"):i==3?L.T("눈사람의 힘","Snowman"):L.T("우주오징어의 힘","Space squid");
     void Update()
     {
         if(menu || !LocalPlayer() || Time.timeScale<=0f || LetterOverlay.IsOpen)return;
@@ -99,24 +98,23 @@ public class AbilityHud : MonoBehaviour
         for(int i=0;i<5;i++)icons[i]=MakeIcon(i==0?4:i-1);
         halo=Radial(false);ring=Radial(true);
     }
+    // ★2026-11-25 카드에서 이름 글씨("기린의 힘" 등)를 뺐다 — 아이콘과 숫자 키만 있는 작은 카드
+    const float CardWidth=96,CardHeight=64,CardStep=106;
     Rect Slot(int id)
     {
         float x=Available(0)?108:22;
-        if(id>0){if(Available(0))x+=130;for(int i=1;i<id;i++)if((shown&(1<<i))!=0)x+=130;}
-        return new Rect(x,20,120,88);
+        if(id>0){if(Available(0))x+=CardStep;for(int i=1;i<id;i++)if((shown&(1<<i))!=0)x+=CardStep;}
+        return new Rect(x,32,CardWidth,CardHeight);   // 세로 가운데 = 바로서기 동그라미(18,25,78,78)의 가운데
     }
     void DrawCard(int i,Rect r,float alpha)
     {
         GUI.color=Color.white;
         GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,1,1,.88f*alpha),0,12);
         float lit=lightLevels[i];
-        if(lit>0f){GUI.color=new Color(colors[i].r,colors[i].g,colors[i].b,alpha*lit*.65f);GUI.DrawTexture(new Rect(r.x+19,r.y-9,82,76),halo);}
+        if(lit>0f){GUI.color=new Color(colors[i].r,colors[i].g,colors[i].b,alpha*lit*.65f);GUI.DrawTexture(new Rect(r.x-4,r.y-6,82,76),halo);}
         Color ink=Color.Lerp(new Color(.27f,.29f,.31f),colors[i],lit);ink.a=alpha*(Available(i)?1:.42f);GUI.color=ink;
-        GUI.DrawTexture(new Rect(r.x+39,r.y+7,42,42),icons[i]);GUI.color=new Color(1,1,1,alpha);
-        GUI.Label(new Rect(r.x+88,r.y+5,25,25),(i+1).ToString(),keyStyle);
-        string name=Name(i);label.fontSize=19;
-        while(label.fontSize>13 && label.CalcSize(new GUIContent(name)).x>110)label.fontSize--;
-        GUI.Label(new Rect(r.x+3,r.y+52,114,28),name,label);
+        GUI.DrawTexture(new Rect(r.x+16,r.y+11,42,42),icons[i]);GUI.color=new Color(1,1,1,alpha);
+        GUI.Label(new Rect(r.x+64,r.y+5,26,26),(i+1).ToString(),keyStyle);
     }
     void OnGUI()
     {
@@ -134,7 +132,7 @@ public class AbilityHud : MonoBehaviour
         int id=presenting;Color color=colors[id];
         float intro=Mathf.SmoothStep(0,1,Mathf.Clamp01(clock/.18f));
         float fly=Mathf.SmoothStep(0,1,Mathf.Clamp01((clock-FlightStart)/(FlightEnd-FlightStart)));
-        Vector2 origin=new Vector2(width*.5f,height*.38f),target=Slot(id).position+new Vector2(60,28);
+        Vector2 origin=new Vector2(width*.5f,height*.38f),target=Slot(id).position+new Vector2(37,32);
         Vector2 center=Vector2.Lerp(origin,target,fly);center.y-=Mathf.Sin(fly*Mathf.PI)*height*.09f;
         float pop=intro*(1+.14f*Mathf.Sin(Mathf.Clamp01(clock/FlightStart)*Mathf.PI));
         float size=Mathf.Lerp(154*pop,42,fly);

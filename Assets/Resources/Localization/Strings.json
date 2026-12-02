@@ -821,10 +821,10 @@
     },
     {
       "file": "HallwayLegIntroduction.cs",
-      "ko": "책상에게 가고 싶다..",
-      "en": "I want to reach that table..",
-      "ja": "あのテーブルのところに行きたいな…",
-      "zh": "好想去那张桌子身边…"
+      "ko": "의자에게 가고 싶다..",
+      "en": "I want to reach that chair..",
+      "ja": "あの椅子のところに行きたいな…",
+      "zh": "好想去那把椅子身边…"
     },
     {
       "file": "HallwayLegIntroduction.cs",

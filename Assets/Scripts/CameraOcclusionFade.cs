@@ -104,22 +104,48 @@ public class CameraOcclusionFade : MonoBehaviour
         renderer.sharedMaterials = entry.faded;
         entries.Add(renderer, entry); return entry;
     }
+    static bool InsideCollider(Collider solid, Vector3 point)
+    {
+        // ClosestPoint는 볼록하지 않은 메시 충돌체를 지원하지 않는다 — 그런 물체는 상자 판정만으로 묻힌 것으로 본다.
+        if (solid is MeshCollider mesh && !mesh.convex) return true;
+        return (solid.ClosestPoint(point) - point).sqrMagnitude < 1e-6f;
+    }
     bool BlocksView(Renderer renderer)
     {
         var bounds = renderer.bounds;
         if (bounds.max.y < target.position.y + 0.25f) return false;
-        Vector3 aim = target.position + Vector3.up * 0.5f;
+        // 테이블 원점은 '발 높이'라, 다리를 벌려 벽에 밀착하면(테니스공 등반) 원점이 벽 속에 들어간다.
+        // 그러면 벽이 테이블을 가린 것으로 잡히므로, 윗판 쪽(테이블 자신의 위 방향)을 기준점으로 쓴다.
+        Vector3 aim = target.position + target.up * 0.85f;
+        // 기울어진 벽(등반 경사면 등)은 월드 축 상자가 실제보다 훨씬 커서, 그 앞에 붙어 있기만 해도 가린 것으로 잡혔다.
+        // 물체 자신의 방향에 맞춘 상자로 재고, 충돌체가 있으면 실제 면에 맞는지도 확인한다.
+        var local = renderer.localBounds; var toLocal = renderer.transform.worldToLocalMatrix;
+        Vector3 eyeLocal = toLocal.MultiplyPoint3x4(transform.position);
+        var solid = renderer.GetComponent<Collider>();
+        if (solid != null && (!solid.enabled || solid.isTrigger)) solid = null;
         // Several sight lines catch foliage and wall edges without touching the entire scene.
         for (int i = 0; i < 5; i++)
         {
             Vector3 point = aim;
-            if (i == 1) point += view.transform.right * 0.45f;
-            if (i == 2) point -= view.transform.right * 0.45f;
-            if (i == 3) point += Vector3.up * 0.45f;
-            if (i == 4) point -= Vector3.up * 0.25f;
+            // 보조 기준점은 윗판 면 위에서 고른다 — 화면 옆/아래로 벌리면 벽에 밀착했을 때 기준점이 벽 뒤로 넘어가
+            // 얇은 장식 면(등반 경사의 Facet 등)까지 가린 것으로 잡혔다.
+            if (i == 1) point += target.right * 0.45f;
+            if (i == 2) point -= target.right * 0.45f;
+            if (i == 3) point += target.forward * 0.45f;
+            if (i == 4) point -= target.forward * 0.45f;
+            // 기준점 자체가 이 물체 속에 묻혀 있으면(밀착) 가린 게 아니다.
+            if (local.Contains(toLocal.MultiplyPoint3x4(point))
+                && (solid == null || InsideCollider(solid, point))) continue;
             Vector3 delta = point - transform.position; float distance = delta.magnitude;
             if (distance < 0.1f) continue;
-            if (bounds.IntersectRay(new Ray(transform.position, delta / distance), out float hit) && hit < distance - 0.3f) return true;
+            if (!bounds.IntersectRay(new Ray(transform.position, delta / distance), out float hit) || hit >= distance - 0.3f) continue;
+            Vector3 deltaLocal = toLocal.MultiplyVector(delta); float lengthLocal = deltaLocal.magnitude;
+            if (lengthLocal < 1e-5f) continue;
+            if (!local.IntersectRay(new Ray(eyeLocal, deltaLocal / lengthLocal), out float hitLocal)
+                || hitLocal / lengthLocal * distance >= distance - 0.3f) continue;
+            if (solid != null && !local.Contains(eyeLocal)
+                && !solid.Raycast(new Ray(transform.position, delta / distance), out _, distance - 0.3f)) continue;
+            return true;
         }
         return false;
     }

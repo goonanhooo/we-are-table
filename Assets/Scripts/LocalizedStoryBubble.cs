@@ -1,6 +1,7 @@
 using UnityEngine;
 
-/// <summary>Story characters use the same empty cloud; dialogue is always live text.</summary>
+/// <summary>Story characters speak in the shared speech bubble (SpeechBubbleUI); dialogue is always live text.
+/// ★2026-11-25 구름(생각)에서 일반 말풍선(말)으로 — 구름은 테이블의 생각에만 쓴다.</summary>
 public static class LocalizedStoryBubble
 {
     public static void Draw(Rect sourceRect,bool second,bool caterpillar=false,Vector2? speaker=null,float radius=45f)
@@ -9,17 +10,7 @@ public static class LocalizedStoryBubble
         var actual=speaker??new Vector2(sourceRect.xMax+60,sourceRect.center.y+60);
         Say(words,actual,sourceRect.center.x<actual.x,radius);
     }
-    /// <summary>아무 대사나 같은 구름·글씨로(우주오징어 등). speaker = 화면 좌표(GUI, 위가 0), preferLeft = 말하는 쪽 왼편에 구름.</summary>
+    /// <summary>아무 대사나 같은 말풍선·글씨로(우주오징어 등). speaker = 화면 좌표(GUI, 위가 0), preferLeft = 말하는 쪽 왼편에 말풍선.</summary>
     public static void Say(string words,Vector2 actual,bool preferLeft,float radius=45f)
-    {
-        float scale=ThoughtBubbleUI.Scale,origin=(Screen.width-ThoughtBubbleUI.VW*scale)*.5f;
-        var target=new Vector2((actual.x-origin)/scale,actual.y/scale);
-        float safeRadius=Mathf.Clamp(radius/scale,32,100);
-        var avoid=new Rect(target.x-safeRadius,target.y-safeRadius,safeRadius*2,safeRadius*2);
-        var body=PowerBubbleLayout.Place(avoid,avoid,540,preferLeft);
-        ThoughtBubbleUI.Begin();
-        ThoughtBubbleUI.DrawPointingTail(body,target,1);
-        ThoughtBubbleUI.DrawWideBubble(body,1,words,30);
-        ThoughtBubbleUI.End();
-    }
+        => SpeechBubbleUI.Say(words,actual,preferLeft,radius);
 }

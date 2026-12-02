@@ -10,6 +10,9 @@ Shader "Custom/VertexColorCave"
         _MainLightScale ("Main Light Scale", Range(0,1)) = 0.0
         _LightBoost ("Additional Light Boost", Range(0,4)) = 1.0
         _MaxBright ("Max Brightness (x albedo) — 조명 가까이서 하얗게 날아가지 않게", Range(1,4)) = 1.9
+        _SelfLight ("Self Light — 조명과 상관없이 더해지는 자체 밝기(굴 속처럼 어떤 조명이 닿을지 모르는 곳)", Range(0,2)) = 0
+        _SelfColor ("Self Light Color", Color) = (1,1,1,1)
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull (Off = 양면, Back = 앞면만 — 천장 덮개처럼 한쪽에서만 보여야 할 때)", Float) = 0
     }
     SubShader
     {
@@ -19,7 +22,7 @@ Shader "Custom/VertexColorCave"
         {
             Name "ForwardLit"
             Tags { "LightMode"="UniversalForward" }
-            Cull Off   // ★2026-09-04 양면: 접힌 면/이음새가 검게 비지 않게(뒷면은 법선을 뒤집어 조명)
+            Cull [_Cull]   // ★2026-09-04 기본 양면(Off): 접힌 면/이음새가 검게 비지 않게(뒷면은 법선을 뒤집어 조명). ★2026-11-26 재질에서 Back으로 바꾸면 한쪽 면만
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -38,6 +41,8 @@ Shader "Custom/VertexColorCave"
                 float  _MainLightScale;
                 float  _LightBoost;
                 float  _MaxBright;
+                float  _SelfLight;
+                float4 _SelfColor;
             CBUFFER_END
 
             struct Attributes
@@ -78,6 +83,7 @@ Shader "Custom/VertexColorCave"
                 float3 albedo = IN.color.rgb * _Tint.rgb;
                 float3 ambient = SampleSH(N) * _AmbientBoost;
                 float3 col = albedo * (ambient + mainLight.color * ndotl * mainLight.shadowAttenuation * _MainLightScale);
+                col += albedo * _SelfColor.rgb * _SelfLight;   // ★2026-11-26 자체 밝기(기본 0)
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint count = GetAdditionalLightsCount();

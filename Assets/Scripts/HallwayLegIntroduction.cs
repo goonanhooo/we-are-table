@@ -23,7 +23,7 @@ public class HallwayLegIntroduction : MonoBehaviour
         for(int i=0;i<art.Length;i++){artEnabled[i]=art[i].enabled;art[i].enabled=false;}
         for(int i=0;i<hinged.Length;i++){hingedEnabled[i]=hinged[i].enabled;hinged[i].enabled=false;}
         if(xray!=null)xray.SetTutorialMask(0);
-        yield return Say(L.T("책상에게 가고 싶다..", "I want to reach that table..", "あの机のところへ行きたい..", "好想去那张桌子那里.."),3.5f);
+        yield return Say(L.T("의자에게 가고 싶다..", "I want to reach that chair..", "あの椅子のところに行きたいな…", "好想去那把椅子身边…"),3.5f);
         if(!CheatMode.Active)
         {
             yield return Say(L.T("내가 어떻게 움직였더라...?", "How did I move again...?", "どうやって動くんだっけ...?", "我是怎么动的来着...？"),3f);
@@ -58,14 +58,16 @@ public class HallwayLegIntroduction : MonoBehaviour
     {
         if(!Running||Alpha<=0||CheatMode.Active||Time.timeScale<=0||LetterOverlay.IsOpen||cam==null)return;
         ThoughtBubbleUI.Begin();
-        var rect=new Rect(100,165,780,ThoughtBubbleUI.WideHeight(780));
+        // 구름 크기는 글에 맞춤(★2026-11-25) — 예전 고정 780×291 자리(왼쪽 위)의 오른쪽 아래 모서리에 붙여 테이블 가까이 둔다
+        var size=ThoughtBubbleUI.FitCloud(Thought,out string words);
+        var rect=new Rect(880f-size.x,456f-size.y,size.x,size.y);
         var point=table.position-cam.transform.right*1.15f+Vector3.down*.4f;
         if(ThoughtBubbleUI.GuiPoint(cam,point,out var anchor))
         {
             rect=ThoughtBubbleUI.FitTail(rect,anchor);
             ThoughtBubbleUI.DrawPointingTail(rect,anchor,Alpha);
         }
-        ThoughtBubbleUI.DrawWideBubble(rect,Alpha,L.Text(Thought),54);
+        ThoughtBubbleUI.DrawThought(rect,Alpha,words);
         ThoughtBubbleUI.End();
     }
 }

@@ -338,11 +338,19 @@ public class HallwayCoach : MonoBehaviour
         ThoughtBubbleUI.Begin();
         if (ThoughtBubbleUI.GuiPoint(c, coach.position + Vector3.up * 1.25f, out var head))
         {
-            float width = practice ? 660f : 640f, height = ThoughtBubbleUI.WideHeight(width);
-            var rect = PlaceBubble(c, head, width, height);
-            ThoughtBubbleUI.DrawPointingTail(rect, head, alpha);
-            if (!practice) ThoughtBubbleUI.DrawWideBubble(rect, alpha, line, 34);
-            else DrawPracticeBubble(rect, alpha);
+            if (!practice)
+            {
+                // 조교가 '말하는' 대사 = 일반 말풍선(★2026-11-25, 크기는 글에 맞춤)
+                var size = SpeechBubbleUI.Measure(line, out string words);
+                SpeechBubbleUI.Draw(PlaceBubble(c, head, size.x, size.y), head, alpha, words);
+            }
+            else
+            {
+                float width = 660f, height = ThoughtBubbleUI.WideHeight(width);
+                var rect = PlaceBubble(c, head, width, height);
+                ThoughtBubbleUI.DrawPointingTail(rect, head, alpha);
+                DrawPracticeBubble(rect, alpha);
+            }
         }
         ThoughtBubbleUI.End();
     }

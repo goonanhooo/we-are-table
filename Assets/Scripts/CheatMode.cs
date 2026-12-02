@@ -13,6 +13,12 @@ using UnityEngine.InputSystem;
 public class CheatMode : MonoBehaviour
 {
     public static bool Active = false;
+    /// <summary>치트를 쓸 수 있는 실행 환경인지 — 에디터에서만. 빌드에는 ESC 메뉴의 치트 버튼이 없고 켤 방법도 없다.</summary>
+#if UNITY_EDITOR
+    public static readonly bool Available = true;
+#else
+    public static readonly bool Available = false;
+#endif
 
     public float flySpeed = 16f;
     public float fastMul = 3f;

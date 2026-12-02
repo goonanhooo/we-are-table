@@ -25,6 +25,12 @@ public class TennisMode : MonoBehaviour, ICheatUnlockable
     public Material ballMat;
     [Tooltip("붙은 상태 재질(주황).")]
     public Material grabMat;
+    [Header("테니스공 모양 윗판 — 켜진 동안 네모 윗판 대신 보이는 원판(프리팹 자식, 평소 비활성)")]
+    public GameObject tennisTop;
+    [Tooltip("켜진 동안 다리 관절을 윗판 밑면에서 옆면 가운데 높이로 올리는 양(m). 0이면 그대로.")]
+    public float sidePivotRaise = 0.05f;
+    [Tooltip("테니스 모드의 다리 앞뒤 스윙 끝(도). 180 = 다리를 위로 완전히 넘길 수 있어 뒤집혀도 설 수 있다. 끄면 원래 값(90)으로")]
+    public float tennisSwingLimit = 180f;
 
     // The selected power uses each keyboard group's longer/shorter keys: E/Q, Y/R, O/U, ]/P.
     public void SetActive(bool on)
@@ -86,6 +92,44 @@ public class TennisMode : MonoBehaviour, ICheatUnlockable
     bool[] stuckDynamic;            // ★2026-09-05 다리별: 동적(비키네마틱) 강체(눈사람 머리·상자 등)에 붙었나 — 무게 상쇄 제외 판정
     bool[] prevLonger, prevShorter;
     readonly Collider[] overlap = new Collider[16];
+    Renderer squareTopR; Collider squareTopC;
+    ArticulationBody[] yawAbs; Vector3[] yawBaseAnchor;
+    bool shapeOn, topIgnorePending;
+    float[] baseSwingLimit;
+
+    /// <summary>원판도 상판 소속 — 다리·공과는 충돌하지 않게(네모 윗판과 같은 규칙). 충돌 무시는 꺼졌다 켜지면 풀리므로 켤 때마다 다시 건다.</summary>
+    void IgnoreTopCollisions()
+    {
+        topIgnorePending = false;
+        if (tennisTop == null) return;
+        foreach (var topCol in tennisTop.GetComponentsInChildren<Collider>())
+            for (int i = 0; i < legs.Length; i++)
+                foreach (var legCol in legs[i].GetComponentsInChildren<Collider>())
+                    Physics.IgnoreCollision(legCol, topCol, true);
+    }
+
+    /// <summary>원판 윗판 + 옆면 관절 적용/해제. 게스트는 모양만(관절은 호스트 포즈를 그대로 받음).</summary>
+    void ApplyShape(bool on)
+    {
+        if (shapeOn == on) return;
+        shapeOn = on; topIgnorePending = on;
+        if (tennisTop != null)
+        {
+            tennisTop.SetActive(on);
+            if (squareTopR != null) squareTopR.enabled = !on;
+            if (squareTopC != null) squareTopC.enabled = !on;
+        }
+        if (netVisualOnly || yawAbs == null) return;
+        for (int i = 0; i < yawAbs.Length; i++)
+        {
+            if (yawAbs[i] == null) continue;
+            yawAbs[i].parentAnchorPosition = yawBaseAnchor[i] + (on ? Vector3.up * sidePivotRaise : Vector3.zero);
+            yawAbs[i].WakeUp();
+        }
+        if (baseSwingLimit != null)
+            for (int i = 0; i < legs.Length; i++)
+                if (legs[i] != null) legs[i].SetSwingLimit(on ? tennisSwingLimit : baseSwingLimit[i]);
+    }
 
     public void CheatUnlock() { unlocked = true; }
 
@@ -130,8 +174,19 @@ public class TennisMode : MonoBehaviour, ICheatUnlockable
         stuckDynamic = new bool[n];
         prevLonger = new bool[n];
         prevShorter = new bool[n];
+        yawAbs = new ArticulationBody[n];
+        yawBaseAnchor = new Vector3[n];
+        if (tennisTop != null)
+        {
+            var sq = tennisTop.transform.parent != null ? tennisTop.transform.parent.Find("TableTop") : null;
+            if (sq != null) { squareTopR = sq.GetComponent<Renderer>(); squareTopC = sq.GetComponent<Collider>(); }
+        }
+        baseSwingLimit = new float[n];
         for (int i = 0; i < n; i++)
         {
+            baseSwingLimit[i] = legs[i].swingLimit;
+            var yaw = legs[i].transform.parent != null ? legs[i].transform.parent.GetComponent<ArticulationBody>() : null;
+            if (yaw != null && !yaw.isRoot) { yawAbs[i] = yaw; yawBaseAnchor[i] = yaw.parentAnchorPosition; }
             legAbs[i] = legs[i].GetComponent<ArticulationBody>();
             meshes[i] = legs[i].transform.childCount > 0 ? legs[i].transform.GetChild(0) : legs[i].transform;
             // ★2026-09-03 실제 공(사용자 요청): 다리 AB의 자식으로 붙인 SphereCollider — 벽/바닥을 뚫지 않고 진짜 공처럼 닿는다.
@@ -167,6 +222,7 @@ public class TennisMode : MonoBehaviour, ICheatUnlockable
             SetActive(!active);
 
         if(active&&!netVisualOnly)AbilitySelection.Select(this);
+        ApplyShape(active);
         if (!active)
         {
             for (int i = 0; i < legs.Length; i++)
@@ -206,6 +262,7 @@ public class TennisMode : MonoBehaviour, ICheatUnlockable
             var want = joints[i] != null ? grabMat : ballMat;
             if (want != null && ballRs[i].sharedMaterial != want) ballRs[i].sharedMaterial = want;
         }
+        if (topIgnorePending) IgnoreTopCollisions();
     }
 
     void TryGrab(int i)
@@ -273,6 +330,7 @@ public class TennisMode : MonoBehaviour, ICheatUnlockable
 
     void OnDisable()
     {
+        ApplyShape(false);
         if (legs == null) return;
         for (int i = 0; i < legs.Length; i++) Release(i);
     }

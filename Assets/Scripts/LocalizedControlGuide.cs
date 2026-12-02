@@ -112,6 +112,13 @@ public static class LocalizedControlGuide
         foreach (var k in kb.keys) if (k.name == "Key_" + name) { pixels = new Rect(k.x, k.y, k.w, k.h); return true; }
         return false;
     }
+    /// <summary>자판 그림의 키 개수 / i번째 키의 이름("W", "Enter", "Tab" …)과 원본 픽셀 영역 — 미니 키보드가 누른 키를 표시할 때 쓴다.</summary>
+    public static int KeyboardKeyCount => EnsureKeyboard() ? kb.keys.Length : 0;
+    public static void KeyboardKeyAt(int index, out string name, out Rect pixels)
+    {
+        var k = kb.keys[index]; int cut = k.name.IndexOf('_');
+        name = cut >= 0 ? k.name.Substring(cut + 1) : k.name; pixels = new Rect(k.x, k.y, k.w, k.h);
+    }
     static bool DrawKeyboard(Color ink, Color muted)
     {
         if (!EnsureKeyboard()) return false;

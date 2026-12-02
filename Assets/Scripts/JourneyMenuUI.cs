@@ -438,24 +438,36 @@ public sealed class CheckpointJourney
         else wheel.Reset();
         scroll=Mathf.Lerp(scroll,Selected,1-Mathf.Exp(-Time.unscaledDeltaTime*12));
     }
+    /// <summary>길의 물결 높이(캔버스 단위). u = 카드 번호(소수 가능) — 카드와 선이 같은 값을 써서 카드가 선을 따라 놓인다.</summary>
+    public static float Wave(float u,float t)=>11f*Mathf.Sin(u*1.9f+t*1.7f)+4f*Mathf.Sin(u*.83f-t*1.1f)+7f*Mathf.Sin(u*9.42f-t*2.6f);
     public static Texture2D Thumbnail(int id)=>Resources.Load<Texture2D>("CheckpointThumbs/"+id.ToString("00"));
     public void Draw(Rect viewport,uint mask,bool interactive=true)
     {
         // Hit tests remain in canvas coordinates; clipping only affects the artwork.
         const float stride=372, cw=332, ch=268, photoH=176;
-        float lineY=viewport.height-JourneyMenuUI.S2;
+        float lineY=viewport.height-JourneyMenuUI.S4, now=Time.unscaledTime;
         GUI.BeginGroup(viewport);
+        // 꿈틀거리는 길: 카드 번호 기준 물결이라 카드와 함께 흘러가고, 시간에 따라 살아 움직인다.
+        if(Event.current==null||Event.current.type==EventType.Repaint){
+            const float step=4f;
+            for(float x=0;x<viewport.width;x+=step){
+                float u=scroll+(x+step*.5f-viewport.width/2)/stride;
+                if(u<0||u>15)continue;
+                JourneyMenuUI.Fill(new Rect(x,lineY+Wave(u,now)-1.5f,step+.5f,3),JourneyMenuUI.LineSoft);
+            }
+        }
         for(int i=0;i<16;i++){
             float cx=viewport.width/2+(i-scroll)*stride;
             if(cx<-cw||cx>viewport.width+cw)continue;
             bool open=(mask&(1u<<i))!=0, selected=i==Selected;
-            var card=new Rect(cx-cw/2,JourneyMenuUI.S3,cw,ch);
-            if(i<15)JourneyMenuUI.Line(new Vector2(cx,lineY),new Vector2(cx+stride,lineY),JourneyMenuUI.LineSoft,2);
-            JourneyMenuUI.Dot(new Vector2(cx,lineY),selected?JourneyMenuUI.S1:5,open?JourneyMenuUI.Ink:JourneyMenuUI.LineSoft);
+            float wy=Wave(i,now);
+            var card=new Rect(cx-cw/2,JourneyMenuUI.S3+wy,cw,ch);
+            JourneyMenuUI.Dot(new Vector2(cx,lineY+wy),selected?JourneyMenuUI.S1:5,open?JourneyMenuUI.Ink:JourneyMenuUI.LineSoft);
             var hit=new Rect(card.x+viewport.x,card.y+viewport.y,cw,ch);
             bool hover=interactive&&open&&hit.Contains(JourneyMenuUI.MousePosition)&&viewport.Contains(JourneyMenuUI.MousePosition);
-            float lift=JourneyMenuUI.Lift(hit,hover||selected);
-            JourneyMenuUI.Box(card,open?JourneyMenuUI.Kind.Card:JourneyMenuUI.Kind.Disabled,selected,lift);
+            // 떠오름·테두리 씨앗은 물결과 무관한 값으로(물결 때문에 매 프레임 바뀌면 깜빡임).
+            float lift=JourneyMenuUI.Lift(new Rect(hit.x,viewport.y+JourneyMenuUI.S3,cw,ch),hover||selected);
+            JourneyMenuUI.Box(card,open?JourneyMenuUI.Kind.Card:JourneyMenuUI.Kind.Disabled,selected,lift,1000+i*7);
             var c=new Rect(card.x,card.y-lift,cw,ch);
             Rect photo=new Rect(c.x+JourneyMenuUI.S2,c.y+JourneyMenuUI.S2,cw-2*JourneyMenuUI.S2,photoH);
             if(open){if(shots[i]==null)shots[i]=Thumbnail(i);if(shots[i]!=null)GUI.DrawTexture(photo,shots[i],ScaleMode.ScaleAndCrop);else JourneyMenuUI.Icon(photo,0);}
@@ -467,7 +479,7 @@ public sealed class CheckpointJourney
         GUI.EndGroup();
         for(int i=0;i<16;i++){
             float cx=viewport.center.x+(i-scroll)*stride;
-            var r=new Rect(cx-cw/2,viewport.y+JourneyMenuUI.S3,cw,ch);
+            var r=new Rect(cx-cw/2,viewport.y+JourneyMenuUI.S3+Wave(i,now),cw,ch);
             if(interactive&&viewport.Contains(JourneyMenuUI.MousePosition)&&JourneyMenuUI.Click(r))Select(i);
         }
     }

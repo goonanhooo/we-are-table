@@ -12,6 +12,8 @@ public class GiraffeCutscene : MonoBehaviour
 {
     [Header("기린(비우면 'Giraffe' 이름으로 찾음)")]
     public Transform giraffe;
+    [Tooltip("★2026-11-26 일어설 자리(씬 오브젝트 — 철창 가운데 바닥). 기린은 누운 자리에서 이 자리로 옮겨 가며 일어선다. 비우면 누운 자리에서 그대로 일어섬")]
+    public Transform standPoint;
     [Tooltip("기린 모델 forward 보정(머리 방향이 반대면 180)")]
     public float faceOffsetY = 0f;
 
@@ -88,12 +90,14 @@ public class GiraffeCutscene : MonoBehaviour
         if (cameraFollow != null) cameraFollow.enabled = false;
         Cursor.lockState = CursorLockMode.None; Cursor.visible = false;
 
+        // 일어설 자리: standPoint(철창 가운데)가 있으면 거기, 없으면 누운 자리
+        Vector3 standAt = standPoint != null ? standPoint.position : giraffe.position;
         // 테이블 향하는 서있는 회전
-        Vector3 toTable = table.position - giraffe.position; toTable.y = 0;
+        Vector3 toTable = table.position - standAt; toTable.y = 0;
         if (toTable.sqrMagnitude > 0.01f)
             standRot = Quaternion.LookRotation(toTable.normalized, Vector3.up) * Quaternion.Euler(0, faceOffsetY, 0);
         Quaternion lyingRot = standRot * Quaternion.Euler(0, 0, lyingTilt);
-        Vector3 standPos = new Vector3(giraffe.position.x, groundY, giraffe.position.z);
+        Vector3 standPos = new Vector3(standAt.x, groundY, standAt.z);
         Vector3 lyingPos = new Vector3(giraffe.position.x, groundY + lyingYOffset, giraffe.position.z);
 
         // 기린 정면(테이블 쪽)에서 보는 카메라
@@ -265,7 +269,7 @@ public class GiraffeCutscene : MonoBehaviour
     public void RestoreCompleted()
     {
         StopAllCoroutines(); started=finished=true; currentBubble=null;
-        if(giraffe!=null){giraffe.rotation=standRot;var p=giraffe.position;p.y=groundY;giraffe.position=p;}
+        if(giraffe!=null){giraffe.rotation=standRot;var p=standPoint!=null?standPoint.position:giraffe.position;p.y=groundY;giraffe.position=p;}
     }
 
 }
