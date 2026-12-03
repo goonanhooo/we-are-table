@@ -9,55 +9,102 @@ using UnityEngine;
 public static class SpeechBubbleUI
 {
     public const float PadX = 34f, PadY = 22f, Radius = 34f, MaxLineWidth = 620f;
-    // 꼬리(가상 px) — 사용자 참고 그림의 비율: 밑변 ≈ 글자 크기의 0.73배, 길이 ≈ 1.7배, 양쪽 선이 같은 쪽으로 완만하게 휘는 발톱 모양
-    // ★사용자 요청으로 더 작고 귀엽게(밑변 29→22, 길이 68→42) + 더 많이 휘게(10~18° → 18~30°)
-    public const float TailHalf = 11f, TailLength = 42f, TailMinLength = 20f, TailDepth = 26f;
-    const float TailTurnMin = 18f, TailTurnMax = 30f;   // 밑동이 '밑동→끝 직선'에서 몸통 수직 쪽으로 돌아가 있는 각(도) — 클수록 많이 휨
-    const int TailTexel = 2;   // 꼬리 그림 배율(가상 px당 텍셀)
+    // 꼬리(가상 px) — 몸통 가장자리의 두 점에서 나온 매끄러운 곡선 두 줄이 말하는 쪽으로 완만하게 휘며 뾰족한 끝에서 만난다.
+    // ★2026-12-04 사용자: "꼬리가 자연스럽지 못해 … 튀어나온 부분 없이 매끄러운 두 개의 곡선, 아주 조금 더 날렵하게"
+    //   → 굵기가 변하는 선(둥근 밑동이 불룩 튀어나옴)을 버리고 꼬리의 양쪽 선을 직접 2차 베지어로 그린다. 몸통과는 한 덩어리로 합쳐 테두리가 한 줄.
+    public const float TailHalf = 12f, TailLength = 52f, TailMinLength = 20f, TailDepth = 12f;
+    const float TailWaist = .35f;                       // 가운데쯤의 폭 ÷ 밑변 폭 — 작을수록 양쪽 선이 안으로 휘어 날렵
+    const float TailBlend = 4f;                         // 몸통과 만나는 모서리를 아주 살짝 둥글림
+    const float TailTurnMin = 12f, TailTurnMax = 24f;   // 밑동이 '밑동→끝 직선'에서 몸통 수직 쪽으로 돌아가 있는 각(도) — 클수록 많이 휨
+    const int TailTexel = 2;      // 꼬리 그림 배율(가상 px당 텍셀)
+    const float TailSnap = 2f;    // 말하는 쪽 위치를 이 간격으로 맞춰 같은 그림을 다시 씀
+    const int TailCacheMax = 48;
     static readonly Color Ink = new Color(.025f, .025f, .025f);
     class TailShape { public Texture2D art; public Rect box; }
-    static readonly System.Collections.Generic.Dictionary<int, TailShape> tails = new System.Collections.Generic.Dictionary<int, TailShape>();
+    static readonly System.Collections.Generic.Dictionary<long, TailShape> tails = new System.Collections.Generic.Dictionary<long, TailShape>();
     static GUIStyle text;
 
-    /// <summary>휜 꼬리 그림(흰 면 + 양옆 테두리)을 굽는다(각도 2°·길이 4px 단위로 한 번씩만).
-    /// 꼬리 좌표: 원점 = 밑변 가운데(몸통 가장자리), +y = 밑동→끝 직선(끝은 (0, length)). 가운데 선은 2차 베지어이고
-    /// 밑동에서는 직선보다 turn도만큼 왼쪽(−x)으로 나갔다가 끝에서 직선으로 돌아온다 → 양쪽 선이 같은 쪽으로 휜다.
-    /// 밑동은 몸통 속으로 TailDepth만큼 곧게 들어가 있어서(나중에 흰 몸통이 덮음) 이음매가 안 벌어진다.</summary>
-    static TailShape TailArt(float turn, float length)
+    /// <summary>몸통(왼쪽 위가 원점, 크기 size)에 붙는 꼬리 그림을 굽는다 — 꼬리와 그 둘레의 몸통 가장자리까지 한 장에.
+    /// 꼬리 = 가장자리 위의 두 점(밑동에서 양옆으로 TailHalf)에서 끝점까지 가는 2차 베지어 두 줄. 두 줄 다 같은 쪽으로 휘고 가운데가 잘록하다.
+    /// 몸통과 합쳐(만나는 모서리만 살짝 둥글림) 테두리는 합쳐진 모양의 바깥 한 줄이다.
+    /// 꼬리에서 먼 곳은 투명 — 거기는 몸통이 이미 똑같이 그려져 있다. 꼬리를 못 그리면 null.</summary>
+    static TailShape TailArt(Vector2 size, float radius, Vector2 target)
     {
-        int turnKey = Mathf.RoundToInt(turn / 2f), lengthKey = Mathf.RoundToInt(length / 4f), key = turnKey * 1000 + lengthKey;
-        if (tails.TryGetValue(key, out var hit) && hit.art != null) return hit;
-        turn = turnKey * 2f; length = lengthKey * 4f;
-        float stroke = ThoughtBubbleUI.OutlineWidth, radians = turn * Mathf.Deg2Rad;
-        var start = new Vector2(-Mathf.Sin(radians), Mathf.Cos(radians));   // 밑동이 나가는 방향
-        const int curve = 26; var points = new Vector2[curve + 2]; var half = new float[curve + 2];
-        points[0] = -start * (TailDepth + 6f); half[0] = TailHalf;
-        Vector2 p1 = start * (length * .5f), p2 = new Vector2(0f, length);
+        long key = (((long)size.x * 4096L + (long)size.y) * 16384L + (long)Mathf.RoundToInt(target.x / TailSnap) + 8192L) * 16384L + Mathf.RoundToInt(target.y / TailSnap) + 8192L;
+        if (tails.TryGetValue(key, out var hit) && (hit == null || hit.art != null)) return hit;
+        if (tails.Count >= TailCacheMax)
+        {
+            foreach (var old in tails.Values) if (old != null && old.art != null) Object.Destroy(old.art);
+            tails.Clear();
+        }
+        target = new Vector2(Mathf.Round(target.x / TailSnap) * TailSnap, Mathf.Round(target.y / TailSnap) * TailSnap);
+        var body = new Rect(0f, 0f, size.x, size.y);
+        tails[key] = null;
+        if (Distance(body, radius, target) <= 0f) return null;
+        // 밑동 = 몸통 가운데 가로줄에서 target에 가장 가까운 점 → target으로 가는 선이 가장자리를 뚫고 나오는 곳
+        float cap = Mathf.Min(body.height * .5f, body.width * .5f);
+        var inner = new Vector2(Mathf.Clamp(target.x, body.xMin + cap, body.xMax - cap), body.center.y);
+        float lo = 0f, hi = 1f;
+        for (int n = 0; n < 22; n++) { float mid = (lo + hi) * .5f; if (Distance(body, radius, Vector2.Lerp(inner, target, mid)) < 0f) lo = mid; else hi = mid; }
+        Vector2 root = Vector2.Lerp(inner, target, lo), normal = Outward(body, radius, root);
+        Vector2 toTarget = target - root; float distance = toTarget.magnitude; if (distance < 14f) return null;
+        float length = Mathf.Clamp(distance - 2f, TailMinLength, TailLength);
+        // 각도는 '위(0,-1)에서 시계 방향'
+        float toward = Mathf.Atan2(toTarget.x, -toTarget.y) * Mathf.Rad2Deg, outward = Mathf.Atan2(normal.x, -normal.y) * Mathf.Rad2Deg;
+        // 밑동은 가장자리에 수직인 쪽으로 조금 돌아 나가고(그만큼 휨), 거의 수직으로 나갈 때는 아래쪽으로 기운다
+        float lean = Mathf.DeltaAngle(toward, outward); if (Mathf.Abs(lean) < 3f) lean = Mathf.DeltaAngle(toward, 180f);
+        float turn = Mathf.Clamp(Mathf.Abs(lean) * .8f, TailTurnMin, TailTurnMax) * Mathf.Sign(lean);
+        float startAngle = (toward + turn) * Mathf.Deg2Rad;
+        var start = new Vector2(Mathf.Sin(startAngle), -Mathf.Cos(startAngle));   // 밑동이 나가는 방향
+        Vector2 tip = root + toTarget / distance * length, middle = root + start * (length * .5f);
+        Vector2 along = new Vector2(-normal.y, normal.x), across = new Vector2(-start.y, start.x);
+        if (Vector2.Dot(across, along) < 0f) across = -across;
+        Vector2 baseA = OnEdge(body, radius, root - along * TailHalf), baseB = OnEdge(body, radius, root + along * TailHalf);
+        Vector2 bendA = middle - across * (TailHalf * TailWaist), bendB = middle + across * (TailHalf * TailWaist);
+        // 꼬리 윤곽: 밑변 A → 끝 → 밑변 B → 몸통 속으로 닫음
+        const int curve = 16; var points = new Vector2[2 * curve + 3];
         for (int i = 0; i <= curve; i++)
         {
             float t = i / (float)curve, u = 1f - t;
-            points[i + 1] = 2f * u * t * p1 + t * t * p2;
-            half[i + 1] = TailHalf * Mathf.Pow(u, 1.1f);   // 끝으로 갈수록 가늘게
+            points[i] = u * u * baseA + 2f * u * t * bendA + t * t * tip;
+            if (i < curve) points[2 * curve - i] = u * u * baseB + 2f * u * t * bendB + t * t * tip;
         }
-        float margin = TailHalf + stroke + 3f; Vector2 min = points[0], max = points[0];
+        points[2 * curve + 1] = baseB - Outward(body, radius, baseB) * TailDepth;
+        points[2 * curve + 2] = baseA - Outward(body, radius, baseA) * TailDepth;
+
+        float stroke = ThoughtBubbleUI.OutlineWidth;
+        float margin = TailBlend + stroke + 6f; Vector2 min = points[0], max = points[0];
         foreach (var point in points) { min = Vector2.Min(min, point); max = Vector2.Max(max, point); }
-        var box = Rect.MinMaxRect(min.x - margin, min.y, max.x + margin, max.y + stroke + 4f);
-        int width = Mathf.CeilToInt(box.width * TailTexel), height = Mathf.CeilToInt(box.height * TailTexel);
+        int width = Mathf.CeilToInt((max.x - min.x + 2f * margin) * TailTexel), height = Mathf.CeilToInt((max.y - min.y + 2f * margin) * TailTexel);
+        var box = new Rect(Mathf.Floor(min.x - margin), Mathf.Floor(min.y - margin), width / (float)TailTexel, height / (float)TailTexel);
         var art = new Texture2D(width, height, TextureFormat.RGBA32, false) { name = "Speech tail", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave };
         var pixels = new Color32[width * height];
+        var clear = new Color32(255, 255, 255, 0);
+        float reach = TailBlend + stroke + 4f;   // 꼬리에서 이만큼 떨어지면 몸통 그대로라 안 그린다
         for (int y = 0; y < height; y++) for (int x = 0; x < width; x++)
         {
-            var p = new Vector2(box.xMin + (x + .5f) / TailTexel, box.yMin + (y + .5f) / TailTexel);
-            float inside = float.NegativeInfinity;   // 면 안쪽이면 +, 바깥이면 −(가상 px)
-            for (int i = 0; i < points.Length - 1; i++)
+            // 텍스처의 맨 윗줄이 화면에서도 위
+            var p = new Vector2(box.xMin + (x + .5f) / TailTexel, box.yMax - (y + .5f) / TailTexel);
+            float inBody = -Distance(body, radius, p);
+            if (inBody > stroke + 2f) { pixels[y * width + x] = clear; continue; }   // 몸통 속 — 이미 하얗다
+            // 꼬리 윤곽까지의 거리와 안팎(선을 건넌 횟수가 홀수면 안)
+            float nearest = float.PositiveInfinity; bool within = false;
+            for (int i = 0; i < points.Length; i++)
             {
-                Vector2 a = points[i], ab = points[i + 1] - a;
+                Vector2 a = points[i], b = points[(i + 1) % points.Length], ab = b - a;
                 float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
-                inside = Mathf.Max(inside, Mathf.Lerp(half[i], half[i + 1], t) - (p - (a + ab * t)).magnitude);
+                nearest = Mathf.Min(nearest, (p - (a + ab * t)).sqrMagnitude);
+                if ((a.y > p.y) != (b.y > p.y) && p.x < ab.x * (p.y - a.y) / ab.y + a.x) within = !within;
             }
+            float inTail = within ? Mathf.Sqrt(nearest) : -Mathf.Sqrt(nearest);   // 꼬리 안쪽이면 +, 바깥이면 −(가상 px)
+            if (inTail <= -reach) { pixels[y * width + x] = clear; continue; }
+            // 합집합 — 둘이 만나는 모서리만 아주 살짝 둥글린다
+            float near = Mathf.Max(TailBlend - Mathf.Abs(inTail - inBody), 0f) / TailBlend;
+            float inside = Mathf.Max(inTail, inBody) + near * near * TailBlend * .25f;
             float fill = Mathf.Clamp01(inside * TailTexel + .5f), ink = Mathf.Clamp01((inside + stroke) * TailTexel + .5f);
             float shade = Mathf.Lerp(Ink.r, 1f, ink > 0f ? fill / ink : 0f);
-            pixels[y * width + x] = new Color(shade, shade, shade, ink);
+            float mask = Mathf.Clamp01((inTail + reach) / 3f);
+            pixels[y * width + x] = new Color(shade, shade, shade, ink * mask);
         }
         art.SetPixels32(pixels); art.Apply(false, true);
         var shape = new TailShape { art = art, box = box }; tails[key] = shape; return shape;
@@ -93,15 +140,22 @@ public static class SpeechBubbleUI
     }
 
     /// <summary>둥근 네모 몸통 + target 쪽으로 살짝 휘는 꼬리 + 글.
-    /// 순서: 검은 몸통(테두리만큼 큼) → 꼬리(흰 면+옆 테두리, 밑동은 몸통 속) → 흰 몸통. 그래서 몸통과 꼬리의 테두리가 한 줄로 이어진다.</summary>
+    /// 순서: 검은 몸통(테두리만큼 큼) → 흰 몸통 → 꼬리(몸통과 한 덩어리로 녹인 그림 — 만나는 곳의 테두리를 덮어 한 줄로 잇는다) → 글.</summary>
     public static void Draw(Rect body, Vector2 target, float alpha, string words, int fontSize = ThoughtBubbleUI.TextSize)
     {
         if (Event.current.type != EventType.Repaint || alpha <= 0f) return;
+        // 꼬리 그림과 몸통 가장자리가 어긋나지 않게 가상 px에 맞춘다
+        body = new Rect(Mathf.Round(body.x), Mathf.Round(body.y), Mathf.Round(body.width), Mathf.Round(body.height));
         float stroke = ThoughtBubbleUI.OutlineWidth, radius = Mathf.Min(Radius, body.height * .5f);
         var old = GUI.color; GUI.color = Color.white;
         RoundRect(new Rect(body.x - stroke, body.y - stroke, body.width + 2f * stroke, body.height + 2f * stroke), new Color(Ink.r, Ink.g, Ink.b, alpha), radius + stroke);
-        Tail(body, radius, target, alpha);
         RoundRect(body, new Color(1f, 1f, 1f, alpha), radius);
+        var tail = TailArt(body.size, radius, target - body.position);
+        if (tail != null)
+        {
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            GUI.DrawTexture(new Rect(body.x + tail.box.x, body.y + tail.box.y, tail.box.width, tail.box.height), tail.art, ScaleMode.StretchToFill, true);
+        }
         if (!string.IsNullOrEmpty(words))
         {
             if (text == null) { text = HandUI.Style(fontSize, Color.black, thin: true); text.wordWrap = false; }
@@ -120,35 +174,17 @@ public static class SpeechBubbleUI
         var q = new Vector2(Mathf.Abs(p.x - body.center.x) - (body.width * .5f - radius), Mathf.Abs(p.y - body.center.y) - (body.height * .5f - radius));
         return new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - radius;
     }
+    // 가장자리 근처의 점을 가장자리 위로 옮긴다
+    static Vector2 OnEdge(Rect body, float radius, Vector2 p)
+    {
+        for (int n = 0; n < 3; n++) p -= Outward(body, radius, p) * Distance(body, radius, p);
+        return p;
+    }
     static Vector2 Outward(Rect body, float radius, Vector2 p)
     {
         var q = new Vector2(Mathf.Abs(p.x - body.center.x) - (body.width * .5f - radius), Mathf.Abs(p.y - body.center.y) - (body.height * .5f - radius));
         Vector2 n = q.x > 0f && q.y > 0f ? q.normalized : q.x > q.y ? Vector2.right : Vector2.up;
         return new Vector2(n.x * (p.x < body.center.x ? -1f : 1f), n.y * (p.y < body.center.y ? -1f : 1f));
-    }
-
-    // 꼬리: 말하는 쪽에 가까운 가장자리(모서리의 둥근 부분 포함)에서 나와 target 쪽으로 완만하게 휜다. 끝은 root→target 직선 위.
-    static void Tail(Rect body, float radius, Vector2 target, float alpha)
-    {
-        if (Distance(body, radius, target) <= 0f) return;
-        // 밑동 = 몸통 가운데 가로줄에서 target에 가장 가까운 점 → target으로 가는 선이 가장자리를 뚫고 나오는 곳
-        float cap = Mathf.Min(body.height * .5f, body.width * .5f);
-        var inner = new Vector2(Mathf.Clamp(target.x, body.xMin + cap, body.xMax - cap), body.center.y);
-        float lo = 0f, hi = 1f;
-        for (int n = 0; n < 22; n++) { float mid = (lo + hi) * .5f; if (Distance(body, radius, Vector2.Lerp(inner, target, mid)) < 0f) lo = mid; else hi = mid; }
-        Vector2 root = Vector2.Lerp(inner, target, lo), normal = Outward(body, radius, root);
-        Vector2 toTarget = target - root; float distance = toTarget.magnitude; if (distance < 14f) return;
-        // 각도는 '위(0,-1)에서 시계 방향'
-        float toward = Mathf.Atan2(toTarget.x, -toTarget.y) * Mathf.Rad2Deg, outward = Mathf.Atan2(normal.x, -normal.y) * Mathf.Rad2Deg;
-        // 밑동은 가장자리에 수직인 쪽으로 조금 돌아 나가고(그만큼 휨), 거의 수직으로 나갈 때는 아래쪽으로 기운다
-        float lean = Mathf.DeltaAngle(toward, outward); if (Mathf.Abs(lean) < 3f) lean = Mathf.DeltaAngle(toward, 180f);
-        float turn = Mathf.Clamp(Mathf.Abs(lean) * .8f, TailTurnMin, TailTurnMax), side = lean > 0f ? -1f : 1f;   // 그림은 밑동이 반시계 쪽 → 시계 쪽이면 좌우 뒤집기
-        var shape = TailArt(turn, Mathf.Clamp(distance - 2f, TailMinLength, TailLength));
-        var matrix = GUI.matrix; var old = GUI.color;
-        GUI.matrix = matrix * Matrix4x4.TRS(root, Quaternion.Euler(0f, 0f, toward), new Vector3(side, 1f, 1f)) * Matrix4x4.TRS(-root, Quaternion.identity, Vector3.one);
-        GUI.color = new Color(1f, 1f, 1f, alpha);
-        GUI.DrawTexture(new Rect(root.x + shape.box.xMin, root.y - shape.box.yMax, shape.box.width, shape.box.height), shape.art, ScaleMode.StretchToFill, true);
-        GUI.matrix = matrix; GUI.color = old;
     }
 
     /// <summary>화면 좌표(GUI px, 위가 0)의 말하는 쪽 옆에 대사를 그린다 — 자리 잡기부터 꼬리까지 한 번에.</summary>
